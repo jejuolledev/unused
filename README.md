@@ -1,6 +1,6 @@
 # Unused
 
-**The classes you haven't taken are still your money.**
+**If your studio closes, the money it hasn't been paid comes back to you.**
 
 You pay a studio for ten classes. A Stellar contract holds the money and pays the studio for one class each time you check in. If the studio closes or goes silent, anyone can press a button that returns the money still held, and it can only go to you.
 
@@ -36,7 +36,17 @@ It is for people who prepay for Pilates, gyms, climbing walls and lessons, and f
 
 In South Korea, people filed 838 refund cases from 2021 to July 2026 against businesses that had shut down after taking prepayment. Pilates studios and gyms made up 616 of them. Only 150 of the 838 ended in a refund. These are Korea Consumer Agency figures, [reported by SBS Biz](https://biz.sbs.co.kr/article/20000336777).
 
-A studio can still take up to 30% on the day of the sale, and the contract refuses more. The member sees that amount before paying. It doesn't come back as money, but the member can sell the visits it paid for.
+### Why would a studio agree to this?
+
+A new member can check, before paying, what happens if the studio closes. Many people have that worry: the Korea Consumer Agency surveyed 300 people with a gym or studio contract of six months or longer, and 124 of them worried it would shut down ([Asia Business Daily, June 2025](https://www.asiae.co.kr/en/article/2025062714425528515)).
+
+The studio also has no refund to send. When a studio refunds a card payment, Stripe [doesn't give the processing fee back](https://stripe.com/us/pricing), and a disputed payment [can cost another fee](https://docs.stripe.com/disputes/how-disputes-work). In Unused the contract returns the money it holds.
+
+Regulators already push studios toward this kind of protection. New York makes many health clubs post [at least $50,000 as a bond, letter of credit or deposit](https://newyork.public.law/laws/n.y._general_business_law_section_622-a). Since November 2025, gyms, yoga and Pilates studios in Korea must tell customers [whether they carry cover for closing](https://www.newsis.com/view/NISX20251111_0003397754). I haven't checked whether Unused would satisfy either rule.
+
+The studio does wait for its money. It can take up to 30% on the day of the sale, and it gets the rest one class at a time.
+
+The contract refuses a first-day share above 30%. The member sees the amount in a red box before paying. It doesn't come back as money, but the member can sell the visits it paid for while the studio is open.
 
 ## What is different here
 

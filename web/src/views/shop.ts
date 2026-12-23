@@ -7,11 +7,13 @@ import type { Shop, Terms } from "../generated/unused/types";
 import { confirm, during, every, h, notice, uid, type Screen } from "../dom";
 import { appLink, short, txLink } from "../links";
 import { purse, withAccount } from "./account";
+import { shopReason } from "./reason";
 
 const DAY = 86_400n;
 
 export function shop(): Screen {
   const body = h("div", { class: "stackwide" }, h("p", { class: "quiet" }, "Looking for your account."));
+  const why = shopReason();
   let stopPolling = () => {};
   const render = () => {
     stopPolling();
@@ -24,6 +26,7 @@ export function shop(): Screen {
     body.replaceChildren(purse(wallet, render), seat);
     try {
       const mine = await readShop(wallet.address);
+      why.hidden = mine !== null && mine !== undefined;
       seat.replaceChildren(mine ? counter(wallet, mine) : openForm(wallet));
     } catch (cause) {
       seat.replaceChildren(
@@ -80,7 +83,7 @@ export function shop(): Screen {
 
   return {
     title: "My shop",
-    el: h("div", {}, h("h1", {}, "My shop"), body),
+    el: h("div", {}, h("h1", {}, "My shop"), why, body),
     stop: () => stopPolling(),
   };
 }

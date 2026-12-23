@@ -68,7 +68,11 @@ function sale(o: OfferView): HTMLElement {
         h("div", {}, h("dt", {}, "Use it within"), h("dd", {}, days(terms.valid_secs))),
         h("div", {}, h("dt", {}, "If the shop goes silent for"), h("dd", {}, `${days(terms.quiet_secs)}, anyone can return your money to you`)),
       ),
-      h("p", {}, `You can stop on any day and take back what the shop hasn’t been paid. Right after you buy, that is ${dollars(heldFor(o.offer, 0))}.`),
+      now > 0n
+        ? h("p", { class: "upfront" },
+          h("strong", {}, `${dollars(now)} goes to the shop today and won’t come back as money.`),
+          ` The other ${dollars(heldFor(o.offer, 0))} is yours to take back until visit ${terms.paid_at_sale + 1}. After that it goes down by ${dollars(terms.per_visit)} a visit.`)
+        : h("p", {}, `You can stop on any day and take back what the shop hasn’t been paid. Right after you buy, that is all ${dollars(o.price)}.`),
       act),
     passCard({
       shopName: o.shop.name, title: terms.title, visits: terms.visits, used: 0,

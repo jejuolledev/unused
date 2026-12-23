@@ -42,6 +42,7 @@ There is no admin, upgrade or pause function in either contract.
 ## Known limits
 
 - **A shop can fake being open.** `still_open` only proves that someone holds the shop's key. A member who suspects the shop can `quit` at any time.
+- **A shop can keep its first-day share and shut.** It can sell a pass, take up to 30% and close the same day. The member gets back only the rest. The app shows that amount in a red box before anyone pays.
 - **A shop on holiday can lose its passes.** If it forgets to press "We are still open", anyone can return its members' money. The members get what was held. They lose the visits already paid for at the sale, up to 30% of the pass.
 - **Network time decides.** Silence and expiry use the ledger clock.
 - **Lists are capped.** A shop has at most 20 offers and a person at most 32 active passes, so no list grows without bound.

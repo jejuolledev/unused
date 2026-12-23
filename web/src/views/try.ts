@@ -177,7 +177,7 @@ export function tryBoth(): Screen {
       h("div", { class: "stack" },
         !p && buy(),
         live && !silent && [checkIn(p), quit(p)],
-        live && silent && h("p", {}, "The door is locked and nobody answers the phone."),
+        live && silent && h("p", {}, `The door is locked and nobody answers the phone. Where is my ${dollars(p.unusedMoney)}?`),
         over && h("p", { class: "result" },
           p.status === "returned"
             ? `You paid for ${p.used} ${p.used === 1 ? "class" : "classes"} and took ${p.used}. The rest came back.`

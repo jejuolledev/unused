@@ -1,6 +1,7 @@
 import { passCard } from "../card";
 import { dollars } from "../chain/money";
 import { h, type Screen } from "../dom";
+import { shopReason } from "./reason";
 
 const VISITS = 10;
 const PER_VISIT = 100_000_000n;
@@ -48,13 +49,13 @@ function sketch(): HTMLElement {
 
 export function home(): Screen {
   return {
-    title: "Unused: prepaid passes where the unused part stays yours",
+    title: "Unused: prepaid passes that pay you back if the studio closes",
     el: h("div", {},
       h("section", { class: "hero" },
         h("div", {},
-          h("h1", {}, "The classes you haven’t taken are still your money"),
+          h("h1", {}, "If your studio closes, the money it hasn’t been paid comes back to you"),
           h("p", { class: "lead" },
-            "Pay for ten classes and a contract holds the money. Your studio is paid for one class each time you check in. If it closes, the money still held comes back to you."),
+            "You pay for ten classes, and a contract holds the money. Your studio gets paid for one class each time you check in."),
           h("div", { class: "row" },
             h("a", { class: "button primary", href: "#/try" }, "Play both sides on testnet"),
             h("a", { class: "button", href: "#/shop" }, "Set up a shop")),
@@ -77,9 +78,13 @@ export function home(): Screen {
             h("li", {}, "Only you can check in. The shop can’t use up your visits for you."),
             h("li", {}, "You can stop on any day and take back every visit the shop hasn’t been paid for."),
             h("li", {}, "If the shop goes silent for longer than the pass allows, anyone can return your money. It can only go to you."),
-            h("li", {}, "A shop may ask to be paid for up to 30% of the visits on the first day. You see the amount before you pay. That part doesn’t come back, but you can sell the visits it paid for."),
+            h("li", {}, "A shop may ask to be paid for up to 30% of the visits on the first day. You see the amount before you pay. That part doesn’t come back, but you can sell the visits it paid for while the shop is open."),
             h("li", {}, "Nobody can change the rules or move the money, us included. The contract has no admin."),
           ),
+        ),
+        h("div", { class: "forshops" },
+          h("div", {}, h("h2", {}, "Why a studio would sell this way"), shopReason()),
+          h("p", {}, "You can take up to 30% on the day of the sale and get the rest class by class. If you ever close, the contract returns the rest to your members, so nobody has to chase you for it."),
         ),
       ),
     ),
