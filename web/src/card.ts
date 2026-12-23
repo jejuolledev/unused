@@ -11,6 +11,8 @@ export interface CardFacts {
   unusedMoney: bigint;
   returnedMoney?: bigint;
   status: Status;
+  /** Set when the reader is not the member. */
+  seenByOthers?: boolean;
 }
 
 /** Above this many visits a card of holes stops being readable. */
@@ -35,7 +37,7 @@ export function passCard(facts: CardFacts, justPunched = 0): HTMLElement {
     }
   }
   const money = {
-    active: [dollars(facts.unusedMoney), "is still yours"],
+    active: [dollars(facts.unusedMoney), facts.seenByOthers ? "still belongs to the member" : "is still yours"],
     "used-up": ["All used", `${visits} of ${visits} visits taken`],
     returned: [dollars(facts.returnedMoney ?? 0n), "went back to the member"],
   }[status];

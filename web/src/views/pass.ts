@@ -15,7 +15,7 @@ export function pass(id: bigint): Screen {
   async function load() {
     try {
       const p = await readPass(id);
-      body.replaceChildren(h("div", { class: "offer" }, h("div", {}, h("h1", {}, `Pass ${id}`), detail(p), result), passCard(p)));
+      body.replaceChildren(h("div", { class: "offer" }, h("div", {}, h("h1", {}, `Pass ${id}`), detail(p), result), passCard({ ...p, seenByOthers: true })));
     } catch (cause) {
       body.replaceChildren(h("h1", {}, "This pass can’t be shown"), h("p", {}, (cause as Error).message));
     }

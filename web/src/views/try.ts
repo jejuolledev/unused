@@ -87,8 +87,13 @@ export function tryBoth(): Screen {
 
   const act = (button: HTMLButtonElement, text: string, run: (cast: Cast) => Promise<void>) =>
     during(button, say, text, async () => {
-      await run(cast!);
-      await refresh();
+      board.inert = true; // one step at a time, on both sides
+      try {
+        await run(cast!);
+        await refresh();
+      } finally {
+        board.inert = false;
+      }
     });
 
   function button(label: string, text: string, run: (cast: Cast) => Promise<void>, primary = false) {
