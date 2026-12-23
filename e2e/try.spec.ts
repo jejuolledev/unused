@@ -28,7 +28,7 @@ test("play both sides, from the sale to a stranger sending the money home", asyn
   await expect(page.locator(".card .money")).toContainText("$90");
   await expect(page.locator(".studio .purse")).toContainText("$10");
 
-  await page.getByRole("button", { name: "Use up a class without the member" }).click();
+  await page.getByRole("button", { name: "Check in without the member" }).click();
   await expect(page.locator(".ledger")).toContainText("Stellar threw it out");
   await expect(page.locator(".card .money")).toContainText("$90");
   await shot(page, "try-refused");

@@ -93,6 +93,7 @@ details form > button { margin-top: 16px; }
 .hero > div:first-child { display: grid; gap: 24px; align-content: center; }
 .sketch { display: grid; gap: 16px; align-content: start; max-width: 460px; }
 .verdict { margin: 0; display: grid; gap: 4px; }
+.verdict[hidden] { display: grid !important; visibility: hidden; }
 .verdict div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding-block: 8px; border-top: 1px solid var(--line); }
 .verdict dd { margin: 0; font-weight: 600; color: var(--bad); }
 .verdict .good dd { color: var(--good); }
@@ -102,6 +103,8 @@ details form > button { margin-top: 16px; }
 
 /* both sides */
 .try { display: grid; gap: 24px; }
+/* Keep the line's space, so the board does not jump when a message comes and goes. */
+.try > .notice { display: block; margin: 0; min-height: 1.5em; }
 .intro { display: grid; gap: 20px; justify-items: start; }
 .board { display: grid; gap: 24px; }
 .side { background: var(--panel); border-radius: 12px; padding: 24px; display: grid; gap: 16px; align-content: start; }

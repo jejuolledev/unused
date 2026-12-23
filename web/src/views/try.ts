@@ -127,13 +127,13 @@ export function tryBoth(): Screen {
     record(`You stopped. ${dollars(back)} came back`, hash, "good");
   });
 
-  const forge = (p: PassView) => button("Use up a class without the member", "Sending it without the member’s signature.", async (c) => {
+  const forge = (p: PassView) => button("Check in without the member", "Sending it without the member’s signature.", async (c) => {
     const { hash, refused } = await c.studio.sendUnauthorized(({ unused }) =>
       unused.check_in({ pass_id: p.id, visit_no: p.used + 1 }));
     forged = true;
     record(refused
-      ? "The studio tried to use a class by itself. Stellar threw it out"
-      : "The studio used a class by itself", hash, refused ? "bad" : "");
+      ? "The studio tried to check in without the member. Stellar threw it out"
+      : "The studio checked in without the member", hash, refused ? "bad" : "");
   });
 
   const sendHome = (p: PassView) => button("Press it as a passing stranger", "A third account is sending the money home.", async (c) => {
