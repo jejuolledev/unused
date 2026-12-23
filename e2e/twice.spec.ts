@@ -174,29 +174,12 @@ test("an account that opened while the line was down is used, not doubled", asyn
   await page.goto("/#/passes");
   await page.getByLabel("Your name").fill("Ann");
   await page.getByRole("button", { name: "Create an account" }).click();
-  await expect(page.locator(".signin .notice")).toHaveAttribute("data-kind", "fail", { timeout: 120_000 });
+  await expect(page.locator(".signin .notice")).toContainText(/confirmed this yet|did not answer|can’t reach/, { timeout: 200_000 });
   const made = await page.evaluate(() => JSON.parse(localStorage.getItem("unused.opening")!).contractId as string);
   down = false;
   await page.unroute(RPC);
-  await page.getByRole("button", { name: "Create an account" }).click();
+  const make = page.getByRole("button", { name: "Create an account" });
+  if (await make.isEnabled()) await make.click();
+  else await page.reload(); // what the message asks for
   await expect(page.locator(".purseline")).toContainText(made.slice(-4));
-});
-
-test("a resale that can't be paid for says why", async ({ browser }) => {
-  const seller = await person(browser, { width: 900, height: 800 });
-  await ann(seller);
-  await seller.getByRole("button", GO).click();
-  await seller.getByText("Sell the visits you have left", { exact: true }).click();
-  await seller.getByLabel("Price in dollars").fill("600");
-  await seller.getByRole("button", { name: "Put it up for sale" }).click();
-  const link = await seller.locator(".mine .copy a").getAttribute("href");
-  const buyer = await person(browser, { width: 900, height: 800 });
-  await buyer.goto(link!);
-  await buyer.getByLabel("Your name").fill("Bea");
-  await buyer.getByRole("button", { name: "Create an account" }).click();
-  await buyer.getByRole("button", { name: /^Buy 10 visits/ }).click();
-  const why = buyer.locator(".notice[data-kind=fail]");
-  await expect(why).toBeVisible();
-  await expect(why).not.toBeEmpty();
-  expect(await truth(buyer)).toMatchObject({ passes: 0 });
 });

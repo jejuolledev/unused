@@ -52,6 +52,13 @@ test("a shop and two members, each with a passkey on their own device", async ({
   await bea.goto(resale!);
   await bea.getByLabel("Your name").fill("Bea");
   await bea.getByRole("button", { name: "Create an account" }).click();
+  await expect(bea.getByRole("button", { name: "Buy 9 visits for $80" })).toBeVisible();
+  await bea.context().setOffline(true);
+  await bea.getByRole("button", { name: "Buy 9 visits for $80" }).click();
+  await expect(bea.locator(".notice[data-kind=fail]")).toBeVisible(); // a failed purchase keeps its reason on the screen
+  await bea.waitForTimeout(3000);
+  await expect(bea.locator(".notice[data-kind=fail]")).not.toBeEmpty();
+  await bea.context().setOffline(false);
   await bea.getByRole("button", { name: "Buy 9 visits for $80" }).click();
   await expect(bea.getByRole("heading", { name: "My passes" })).toBeVisible();
   await expect(bea.locator(".mine .money")).toContainText("$70");
