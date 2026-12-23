@@ -130,8 +130,9 @@ impl Unused {
     // ---- member -----------------------------------------------------------
 
     /// Pay for a pass. The visits marked `paid_at_sale` go to the shop now, the
-    /// rest stays here.
-    pub fn buy(e: Env, member: Address, offer_id: u64) -> Result<u64, Error> {
+    /// rest stays here. `holding` is how many passes the member saw they had, so
+    /// a double tap, a reload or a second tab cannot pay twice.
+    pub fn buy(e: Env, member: Address, offer_id: u64, holding: u32) -> Result<u64, Error> {
         member.require_auth();
         let offer = store::offer(&e, offer_id)?;
         if !offer.on_sale {
@@ -143,6 +144,9 @@ impl Unused {
         }
         if is_quiet(&e, shop.last_seen, &offer.terms) {
             return Err(Error::ShopQuiet);
+        }
+        if holding != store::owner_passes(&e, &member).len() {
+            return Err(Error::PassesChanged);
         }
         let now = e.ledger().timestamp();
         let id = store::next_pass_id(&e);

@@ -9,7 +9,7 @@ let current: Wallet | null = null;
 /** The kit is large, so it loads only when someone needs an account. */
 const passkey = () => import("../chain/passkey");
 
-async function currentWallet(): Promise<Wallet | null> {
+export async function currentWallet(): Promise<Wallet | null> {
   current ??= await (await passkey()).rememberedWallet();
   return current;
 }

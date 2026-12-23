@@ -11,7 +11,7 @@ function network(...answers: (string | Error)[]) {
     return { status: next };
   }) as never);
 }
-const look = () => settle("abc", 4, 0);
+const look = () => settle("abc", 0, 4, 0);
 
 test("a transaction that failed in its ledger is not reported as done", async () => {
   network("FAILED");
@@ -85,4 +85,17 @@ test("closing the second prompt is not reported as the first one's success", asy
   const second = deliver(async () => { throw new Error("closed the prompt"); });
   await expect(second).rejects.toThrow("closed the prompt");
   await expect(first).resolves.toBe("01");
+});
+
+test("a transaction past its deadline and in no ledger is over, not a mystery", async () => {
+  vi.spyOn(server, "getTransaction").mockResolvedValue({ status: "NOT_FOUND", latestLedgerCloseTime: 101 } as never);
+  await expect(settle("abc", 100, 4, 0)).rejects.toMatchObject({ code: "NotTaken" });
+  await expect(settle("abc", 101, 4, 0)).rejects.toMatchObject({ code: "Unsure" });
+});
+
+test("a success already seen is not asked about again", async () => {
+  const looked = network(new TypeError("fetch failed"));
+  const deliver = watchSends(node(async () => ({ status: "PENDING" })));
+  await expect(deliver(async () => "seen")).resolves.toBe("seen");
+  expect(looked).not.toHaveBeenCalled();
 });

@@ -1,7 +1,8 @@
+import { TransactionBuilder } from "@stellar/stellar-sdk";
 import { IndexedDBStorage, SmartAccountKit } from "smart-account-kit";
 import { NETWORK, PASSKEY } from "./config";
 import { readable, Refusal } from "./problems";
-import { clients, fundedKey, refuseEarly, settle, watchSends, type Wallet } from "./wallets";
+import { clients, deadline, fundedKey, hex, refuseEarly, server, settle, watchSends, type Wallet } from "./wallets";
 
 /**
  * This browser's fee payer: a testnet key that opens the smart account and pays
@@ -10,6 +11,11 @@ import { clients, fundedKey, refuseEarly, settle, watchSends, type Wallet } from
  */
 const FEE_KEY = "unused.testnet-fee-key";
 const NAME_KEY = "unused.name";
+/** An account that was sent to the network and not seen there yet. */
+const OPENING_KEY = "unused.opening";
+
+const SIGNED_IN_MS = 7 * 24 * 3600 * 1000;
+const storage = new IndexedDBStorage();
 
 async function feeSecret(): Promise<string> {
   const saved = localStorage.getItem(FEE_KEY);
@@ -35,12 +41,12 @@ let loading: Promise<Kit> | null = null;
 function kit(): Promise<Kit> {
   loading ??= feeSecret().then((deployerSecret) => {
     const account = new SmartAccountKit({
-    rpcUrl: NETWORK.rpcUrl,
-    networkPassphrase: NETWORK.passphrase,
-    accountWasmHash: PASSKEY.accountWasmHash,
-    webauthnVerifierAddress: PASSKEY.verifier,
-    deployerSecret,
-    storage: new IndexedDBStorage(),
+      rpcUrl: NETWORK.rpcUrl,
+      networkPassphrase: NETWORK.passphrase,
+      accountWasmHash: PASSKEY.accountWasmHash,
+      webauthnVerifierAddress: PASSKEY.verifier,
+      deployerSecret,
+      storage,
     });
     return { account, deliver: watchSends(account.rpc) };
   });
@@ -61,6 +67,7 @@ function wallet(address: string): Wallet {
           refuseEarly(tx);
           const sent = await account.signAndSubmit(tx);
           if (!sent.success) throw sent.error;
+          return sent.hash;
         });
       } catch (cause) {
         throw readable(cause);
@@ -76,6 +83,7 @@ function wallet(address: string): Wallet {
 export async function rememberedWallet(): Promise<Wallet | null> {
   if (!hasAccountHere()) return null;
   try {
+    await finishOpening();
     const found = await (await kit()).account.connectWallet();
     return found ? wallet(found.contractId) : null;
   } catch (cause) {
@@ -83,20 +91,54 @@ export async function rememberedWallet(): Promise<Wallet | null> {
   }
 }
 
+interface Opening { contractId: string; credentialId: string; hash: string; until: number; nameBefore: string | null }
+
+/**
+ * See an account through to the network and sign in to it. Works after a lost
+ * answer or a reload too, so nobody has to make a second account.
+ */
+async function finishOpening(): Promise<void> {
+  const saved = localStorage.getItem(OPENING_KEY);
+  if (!saved) return;
+  const { contractId, credentialId, hash, until, nameBefore } = JSON.parse(saved) as Opening;
+  try {
+    await settle(hash, until);
+  } catch (cause) {
+    if (!(cause instanceof Refusal && cause.code === "Unsure")) forget(nameBefore); // it never opened and never will
+    throw cause;
+  }
+  const { ledger } = (await server.getTransaction(hash)) as { ledger: number };
+  await storage.update(credentialId, {
+    deploymentStatus: "deployed", deploymentTransactionHash: hash, creationTransactionHash: hash, creationLedger: ledger,
+  });
+  const now = Date.now();
+  await storage.saveSession({ contractId, credentialId, connectedAt: now, expiresAt: now + SIGNED_IN_MS });
+  await (await kit()).account.connectWallet();
+  localStorage.removeItem(OPENING_KEY);
+}
+
+/** Drop an account that never opened, and leave the way back in to an earlier one. */
+function forget(nameBefore: string | null) {
+  localStorage.removeItem(OPENING_KEY);
+  if (nameBefore === null) localStorage.removeItem(NAME_KEY);
+  else localStorage.setItem(NAME_KEY, nameBefore);
+}
+
 /** A new account on Stellar whose only key is this device's passkey. */
 export async function createWallet(name: string): Promise<Wallet> {
   try {
-    const { account } = await kit();
-    const { contractId, submitResult } = await account.createWallet("Unused", name, { autoSubmit: true });
-    if (submitResult && !submitResult.success) {
-      if (!submitResult.hash) throw submitResult.error;
-      await settle(submitResult.hash).catch((cause) => {
-        // The account may exist by the time they come back, so leave them the way to sign in.
-        if (cause instanceof Refusal && cause.code === "Unsure") localStorage.setItem(NAME_KEY, name);
-        throw cause;
-      });
-    }
+    const { account, deliver } = await kit();
+    const { contractId, credentialId, signedTransaction } = await account.createWallet("Unused", name);
+    const tx = TransactionBuilder.fromXdr(signedTransaction!, NETWORK.passphrase);
+    const nameBefore = localStorage.getItem(NAME_KEY);
+    const opening: Opening = { contractId, credentialId, hash: hex(tx.hash()), until: deadline(tx), nameBefore };
+    localStorage.setItem(OPENING_KEY, JSON.stringify(opening));
     localStorage.setItem(NAME_KEY, name);
+    await deliver(() => account.rpc.sendTransaction(tx)).catch((cause) => {
+      if (!(cause instanceof Refusal && cause.code === "Unsure")) forget(nameBefore);
+      throw cause;
+    });
+    await finishOpening();
     return wallet(contractId);
   } catch (cause) {
     throw readable(cause);
@@ -106,6 +148,7 @@ export async function createWallet(name: string): Promise<Wallet> {
 /** Sign back in with the passkey made in this browser. */
 export async function openWallet(): Promise<Wallet> {
   try {
+    await finishOpening();
     const found = await (await kit()).account.connectWallet({ prompt: true });
     if (!found) throw new Error("No account was found for that passkey.");
     return wallet(found.contractId);

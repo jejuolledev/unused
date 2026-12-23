@@ -112,7 +112,12 @@ export const Error = {
   /**
    * The shop took this pass off sale.
    */
-  19 : { message: "OfferStopped" }
+  19 : { message: "OfferStopped" },
+  /**
+   * The buyer holds a different number of passes than they said, most likely
+   * because an earlier try at buying went through.
+   */
+  20 : { message: "PassesChanged" }
 }
 
 /**

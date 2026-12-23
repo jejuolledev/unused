@@ -27,4 +27,7 @@ pub enum Error {
     AlreadyYours = 18,
     /// The shop took this pass off sale.
     OfferStopped = 19,
+    /// The buyer holds a different number of passes than they said, most likely
+    /// because an earlier try at buying went through.
+    PassesChanged = 20,
 }

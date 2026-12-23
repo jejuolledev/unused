@@ -60,9 +60,15 @@ fn world() -> World {
 }
 
 impl World {
+    fn holding(&self, who: &Address) -> u32 {
+        self.app.passes_of(who).len()
+    }
+    fn buy(&self, who: &Address, offer: u64) -> u64 {
+        self.app.buy(who, &offer, &self.holding(who))
+    }
     fn sell(&self) -> u64 {
         let offer = self.app.add_offer(&self.shop, &terms(&self.e));
-        self.app.buy(&self.ann, &offer)
+        self.buy(&self.ann, offer)
     }
     fn later(&self, secs: u64) {
         self.e
@@ -163,9 +169,12 @@ fn a_quiet_shop_cannot_sell_until_it_says_it_is_open() {
     let w = world();
     let offer = w.app.add_offer(&w.shop, &terms(&w.e));
     w.later(14 * DAY);
-    assert_eq!(w.app.try_buy(&w.ann, &offer), Err(Ok(Error::ShopQuiet)));
+    assert_eq!(
+        w.app.try_buy(&w.ann, &offer, &w.holding(&w.ann)),
+        Err(Ok(Error::ShopQuiet))
+    );
     w.app.still_open(&w.shop);
-    w.app.buy(&w.ann, &offer);
+    w.buy(&w.ann, offer);
 }
 
 #[test]
@@ -180,7 +189,8 @@ fn closing_makes_everything_returnable_at_once() {
         Err(Ok(Error::ShopClosed))
     );
     assert_eq!(
-        w.app.try_buy(&w.bea, &w.app.pass(&id).offer_id),
+        w.app
+            .try_buy(&w.bea, &w.app.pass(&id).offer_id, &w.holding(&w.bea)),
         Err(Ok(Error::ShopClosed))
     );
     assert_eq!(w.app.send_home(&id), 16 * PER_VISIT);
@@ -204,7 +214,7 @@ fn nobody_can_end_a_pass_that_was_only_just_sold() {
     let w = world();
     let offer = w.app.add_offer(&w.shop, &terms(&w.e));
     w.later(14 * DAY - 1); // the shop has been silent for almost the whole limit
-    let id = w.app.buy(&w.ann, &offer);
+    let id = w.buy(&w.ann, offer);
     w.later(1);
     assert_eq!(w.app.try_send_home(&id), Err(Ok(Error::ShopStillOpen)));
     w.later(14 * DAY - 2);
@@ -226,7 +236,7 @@ fn a_member_can_still_check_in_after_the_limit_and_that_restarts_the_clock() {
 fn a_shop_can_withdraw_a_pass_without_touching_the_ones_it_sold() {
     let w = world();
     let offer = w.app.add_offer(&w.shop, &terms(&w.e));
-    let id = w.app.buy(&w.ann, &offer);
+    let id = w.buy(&w.ann, offer);
     // Nobody but the shop that listed it.
     w.app.open_shop(&w.bea, &String::from_str(&w.e, "Other"));
     assert_eq!(
@@ -235,7 +245,10 @@ fn a_shop_can_withdraw_a_pass_without_touching_the_ones_it_sold() {
     );
     w.app.stop_offer(&w.shop, &offer);
     assert_eq!(w.app.offers_of(&w.shop).len(), 0);
-    assert_eq!(w.app.try_buy(&w.bea, &offer), Err(Ok(Error::OfferStopped)));
+    assert_eq!(
+        w.app.try_buy(&w.bea, &offer, &w.holding(&w.bea)),
+        Err(Ok(Error::OfferStopped))
+    );
     assert_eq!(
         w.app.try_stop_offer(&w.shop, &offer),
         Err(Ok(Error::OfferStopped))
@@ -293,7 +306,7 @@ fn every_signed_action_fails_without_the_signature() {
     assert!(w.app.try_stop_offer(&w.shop, &offer).is_err());
     assert!(w.app.try_still_open(&w.shop).is_err());
     assert!(w.app.try_close_shop(&w.shop).is_err());
-    assert!(w.app.try_buy(&w.bea, &offer).is_err());
+    assert!(w.app.try_buy(&w.bea, &offer, &w.holding(&w.bea)).is_err());
     assert!(w.app.try_check_in(&id, &1).is_err());
     assert!(w.app.try_quit(&id).is_err());
     assert!(w.app.try_set_asking_price(&id, &None).is_err());
@@ -375,7 +388,7 @@ fn an_expired_pass_or_a_full_wallet_stops_a_resale() {
         },
     );
     for _ in 0..32 {
-        w.app.buy(&w.bea, &small);
+        w.buy(&w.bea, small);
     }
     assert_eq!(
         w.app.try_buy_from_member(&w.bea, &id, &1, &0),
@@ -473,7 +486,10 @@ fn unfair_or_broken_terms_are_refused() {
         w.app.try_open_shop(&w.shop, &String::from_str(e, "again")),
         Err(Ok(Error::ShopExists))
     );
-    assert_eq!(w.app.try_buy(&w.ann, &99), Err(Ok(Error::NoSuchOffer)));
+    assert_eq!(
+        w.app.try_buy(&w.ann, &99, &w.holding(&w.ann)),
+        Err(Ok(Error::NoSuchOffer))
+    );
     assert_eq!(w.app.try_check_in(&99, &1), Err(Ok(Error::NoSuchPass)));
     assert_eq!(w.app.try_still_open(&w.bea), Err(Ok(Error::NoSuchShop)));
 }
@@ -491,11 +507,14 @@ fn lists_are_bounded() {
         },
     );
     for _ in 0..32 {
-        w.app.buy(&w.ann, &offer);
+        w.buy(&w.ann, offer);
     }
-    assert_eq!(w.app.try_buy(&w.ann, &offer), Err(Ok(Error::TooManyPasses)));
+    assert_eq!(
+        w.app.try_buy(&w.ann, &offer, &w.holding(&w.ann)),
+        Err(Ok(Error::TooManyPasses))
+    );
     w.app.quit(&1);
-    w.app.buy(&w.ann, &offer); // finishing one makes room
+    w.buy(&w.ann, offer); // finishing one makes room
     assert_eq!(w.app.passes_sold(&w.shop, &0, &50).len(), 33);
     assert_eq!(w.app.passes_sold(&w.shop, &30, &50).len(), 3);
     for _ in 1..20 {
@@ -530,7 +549,7 @@ proptest! {
             let id = pick + 1;
             // Failures are fine here. Only the totals matter.
             match op {
-                0 | 9..=11 => { let _ = w.app.try_buy(who, &offers[n as usize % 3]); }
+                0 | 9..=11 => { let _ = w.app.try_buy(who, &offers[n as usize % 3], &w.holding(who)); }
                 1 | 2 | 12..=15 => {
                     if let Ok(Ok(p)) = w.app.try_pass(&id) {
                         let _ = w.app.try_check_in(&id, &(p.used + 1));
@@ -565,4 +584,25 @@ proptest! {
             prop_assert_eq!(everywhere, supply);
         }
     }
+}
+
+/// A reload, a second tab or a lost answer makes people press twice. The second
+/// purchase still says what the first one said, so it must not cost anything.
+#[test]
+fn the_same_purchase_sent_twice_is_paid_once() {
+    let w = world();
+    let offer = w.app.add_offer(&w.shop, &terms(&w.e));
+    let before = w.token.balance(&w.ann);
+    w.app.buy(&w.ann, &offer, &0);
+    let once = w.token.balance(&w.ann);
+    assert!(once < before);
+    assert_eq!(
+        w.app.try_buy(&w.ann, &offer, &0),
+        Err(Ok(Error::PassesChanged))
+    );
+    assert_eq!(w.token.balance(&w.ann), once);
+    assert_eq!(w.holding(&w.ann), 1);
+    w.app.buy(&w.ann, &offer, &1); // a second pass is fine when it is meant
+    assert_eq!(w.holding(&w.ann), 2);
+    w.solvent();
 }

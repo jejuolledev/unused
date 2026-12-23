@@ -5,7 +5,7 @@ import { readPass, type PassView } from "../chain/read";
 import { ThrowawayWallet, type Wallet } from "../chain/wallets";
 import { during, h, notice, type Screen } from "../dom";
 import { short, txLink } from "../links";
-import { withAccount } from "./account";
+import { currentWallet, withAccount } from "./account";
 import { withEnough } from "./offer";
 
 /** Anyone can look at a pass, buy one that is for sale, or return stranded money. */
@@ -33,8 +33,12 @@ export function pass(id: bigint): Screen {
     if (why) return h("div", { class: "stack" }, h("p", {}, `${why} ${dollars(p.unusedMoney)} belongs to the member, ${short(p.owner)}. You can return it to them. You need no account and it costs you nothing.`), rescue(p));
     if (p.askingPrice !== null && now > p.shopQuietAt) return h("p", {}, `This pass is for sale, but nobody has heard from ${p.shopName} lately, so the contract won’t let anyone buy it until the shop shows it is open.`);
     if (p.askingPrice !== null) return forSale(p, p.askingPrice);
+    const owner = h("p", {}, `It belongs to ${short(p.owner)} and is not for sale.`);
+    void currentWallet().then((me) => {
+      if (me?.address === p.owner) owner.replaceChildren("This is your pass. ", h("a", { href: "#/passes" }, "Open My passes"), " to use it.");
+    }, () => undefined);
     return h("div", {},
-      h("p", {}, `It belongs to ${short(p.owner)} and is not for sale.`),
+      owner,
       h("p", { class: "quiet" }, `If nobody checks in at ${p.shopName} and the shop doesn’t say it is open, anyone can return the money from this page after ${new Date(Math.min(p.quietAt, p.expiresAt) * 1000).toLocaleString()}.`));
   }
 
@@ -64,12 +68,14 @@ export function pass(id: bigint): Screen {
         return;
       }
       const buy = h("button", { type: "button", class: "primary big", onclick: async () => {
+        let moved = false;
         const hash = await during(buy, say, "Paying the member. Confirm with your fingerprint or face when asked.", async () => {
           await withEnough(wallet, price);
           return wallet.send(({ unused }) =>
             unused.buy_from_member({ buyer: wallet.address, pass_id: p.id, price, used: p.used }));
-        });
-        if (hash) location.hash = "#/passes";
+        }, (code) => { if (code && code !== "Unsure" && code !== "PasskeyCancelled") moved = true; });
+        if (moved) await load(); // it may already be theirs
+        if (hash && buy.isConnected) location.hash = "#/passes";
       } }, `Buy ${count(left, "visit")} for ${toPay(price)}`);
       act.replaceChildren(buy, say.el);
     };

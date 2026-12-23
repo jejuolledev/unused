@@ -41,21 +41,28 @@ function sale(o: OfferView): HTMLElement {
   const act = h("div", {});
   const now = terms.per_visit * BigInt(terms.paid_at_sale);
 
-  function buyButton(wallet: Wallet) {
-    const buy = h("button", { type: "button", class: "primary big", onclick: async () => {
+  /** The contract is told how many passes the buyer sees here, so the same purchase can't be paid twice. */
+  async function buyButton(wallet: Wallet) {
+    act.replaceChildren(h("p", { class: "quiet" }, "Checking which passes you have."), say.el);
+    const mine = await readPassesOf(wallet.address).catch((cause: Error) => cause);
+    if (mine instanceof Error) {
+      say.fail(mine);
+      act.replaceChildren(say.el, h("button", { type: "button", onclick: () => { say.clear(); void buyButton(wallet); } }, "Try again"));
+      return;
+    }
+    const again = mine.some((p) => p.offerId === o.id);
+    const buy = h("button", { type: "button", class: again ? "" : "primary big", onclick: async () => {
+      let changed = false;
       const hash = await during(buy, say, "Paying. Confirm with your fingerprint or face when asked.", async () => {
         await withEnough(wallet, o.price);
-        return wallet.send(({ unused }) => unused.buy({ member: wallet.address, offer_id: o.id }));
-      });
-      if (hash) location.hash = "#/passes";
-    } }, `Buy for ${toPay(o.price)}`);
-    act.replaceChildren(buy, h("p", { class: "quiet" }, "This is a testnet. If you are short, the app gives you 500 practice dollars first."), say.el);
-    // Someone who lost the connection while paying comes back here, so say what they already hold.
-    readPassesOf(wallet.address).then((mine) => {
-      if (mine.some((p) => p.offerId === o.id && p.status === "active")) {
-        buy.before(h("p", { class: "notice" }, "You already have this pass. ", h("a", { href: "#/passes" }, "See it in My passes"), ". Buying again gets you a second one."));
-      }
-    }, () => undefined);
+        return wallet.send(({ unused }) => unused.buy({ member: wallet.address, offer_id: o.id, holding: mine.length }));
+      }, (code) => { changed = code === "PassesChanged"; });
+      if (hash && buy.isConnected) location.hash = "#/passes";
+      if (changed) await buyButton(wallet);
+    } }, `Buy ${again ? "another " : ""}for ${toPay(o.price)}`);
+    act.replaceChildren(
+      again ? h("p", { class: "notice" }, "You already have this pass. ", h("a", { href: "#/passes" }, "See it in My passes"), ".") : "",
+      buy, h("p", { class: "quiet" }, "This is a testnet. If you are short, the app gives you 500 practice dollars first."), say.el);
   }
   const silent = Date.now() / 1000 >= o.quietAt;
   if (!o.offer.on_sale) {

@@ -1,4 +1,4 @@
-import { Keypair, TransactionBuilder, rpc, type Transaction } from "@stellar/stellar-sdk";
+import { Keypair, TransactionBuilder, rpc, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
 import { basicNodeSigner, type AssembledTransaction } from "@stellar/stellar-sdk/contract";
 import { Client as Dollar } from "../generated/practice_dollar/client";
 import { Client as Unused } from "../generated/unused/client";
@@ -43,13 +43,15 @@ export function refuseEarly(tx: AssembledTransaction<unknown>): void {
 /**
  * Wait until the network has decided. A hash only means the transaction was
  * sent: it can still fail, or take longer than we waited. A lost connection
- * is not an answer either, so keep looking.
+ * is not an answer either, so keep looking. Once the ledgers have passed the
+ * transaction's own deadline (`until`) without it, it can never go through.
  */
-export async function settle(hash: string, attempts = 60, pause = 1000): Promise<string> {
+export async function settle(hash: string, until = 0, attempts = 60, pause = 1000): Promise<string> {
   for (let left = attempts; left > 0; left--) {
-    const status = await server.getTransaction(hash).then((found) => found.status, () => "NOT_FOUND");
-    if (status === "SUCCESS") return hash;
-    if (status === "FAILED") throw refusal("Rejected");
+    const found = await server.getTransaction(hash).catch(() => null);
+    if (found?.status === "SUCCESS") return hash;
+    if (found?.status === "FAILED") throw refusal("Rejected");
+    if (found && until && Number(found.latestLedgerCloseTime) > until) throw refusal("NotTaken");
     await new Promise((next) => setTimeout(next, pause));
   }
   throw refusal("Unsure");
@@ -61,10 +63,10 @@ export async function settle(hash: string, attempts = 60, pause = 1000): Promise
  * said what happened to it: that is how somebody pays twice.
  */
 export function watchSends(rpcServer: Pick<rpc.Server, "sendTransaction">) {
-  let sent: { hash: string; refused: boolean } | null = null;
+  let sent: { hash: string; until: number; refused: boolean } | null = null;
   const send = rpcServer.sendTransaction.bind(rpcServer);
   rpcServer.sendTransaction = async (tx) => {
-    const mine = { hash: hex(tx.hash()), refused: false };
+    const mine = { hash: hex(tx.hash()), until: deadline(tx), refused: false };
     sent = mine;
     const answer = await send(tx);
     mine.refused = answer.status === "ERROR" || answer.status === "TRY_AGAIN_LATER";
@@ -74,17 +76,19 @@ export function watchSends(rpcServer: Pick<rpc.Server, "sendTransaction">) {
     sent = null;
     let cause: unknown;
     try {
-      await run();
+      const done = await run();
+      if (typeof done === "string") return done; // it already saw the network's yes
     } catch (thrown) {
       cause = thrown;
     }
     if (!sent) throw cause ?? new Error("Nothing was sent.");
-    const { hash, refused } = sent as { hash: string; refused: boolean };
+    const { hash, until, refused } = sent as { hash: string; until: number; refused: boolean };
     if (refused) throw refusal("NotTaken");
-    return settle(hash);
+    return settle(hash, until);
   };
   /**
-   * Run something that sends one transaction. Resolves to its hash once it is in a ledger.
+   * Run something that sends one transaction, and returns its hash only if it
+   * saw the network accept it. Resolves to its hash once it is in a ledger.
    * One at a time: two at once would take each other's hash and sequence number.
    */
   let line: Promise<unknown> = Promise.resolve();
@@ -95,7 +99,11 @@ export function watchSends(rpcServer: Pick<rpc.Server, "sendTransaction">) {
   };
 }
 
-const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+/** When the network stops accepting this transaction, in seconds. 0 if it never does. */
+export const deadline = (tx: Transaction | FeeBumpTransaction) =>
+  Number(("innerTransaction" in tx ? tx.innerTransaction : tx).timeBounds?.maxTime ?? 0);
+
+export const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
 /** A new testnet key with test XLM in it, enough to pay network fees. */
 export async function fundedKey(): Promise<Keypair> {

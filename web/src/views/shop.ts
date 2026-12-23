@@ -44,8 +44,11 @@ export function shop(): Screen {
     const open = h("button", { class: "primary" }, "Open the shop");
     return h("form", { class: "panel", onsubmit: async (event: Event) => {
       event.preventDefault();
-      if (await during(open, say, "Opening your shop.", () =>
-        wallet.send(({ unused }) => unused.open_shop({ shop: wallet.address, name: name.value.trim() })))) await render();
+      let there = false;
+      const opened = await during(open, say, "Opening your shop.", () =>
+        wallet.send(({ unused }) => unused.open_shop({ shop: wallet.address, name: name.value.trim() })),
+        (code) => { there = code === "ShopExists"; });
+      if (opened || there) await render();
     } },
       h("h2", {}, "Open your shop"),
       h("label", { for: id }, "Shop name, as members know it"), name,
@@ -56,8 +59,8 @@ export function shop(): Screen {
     const say = notice();
     const adding = newPass(wallet, mine.name, async () => {
       adding.open = false;
-      await load();
-      say.done("On sale. Show members the code below, or send them the link.");
+      say.done("On sale. Show members the code below, or send them the link. The code can take a few seconds to appear.");
+      await load().catch(() => undefined); // the page looks again every few seconds
       saleSection.scrollIntoView({ block: "start" });
     });
     const sold = h("div", {}, h("p", { class: "quiet" }, "Reading your members’ passes."));

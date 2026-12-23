@@ -16,12 +16,20 @@ export function passes(): Screen {
   function signedIn(wallet: Wallet) {
     const list = h("div", { class: "stackwide" }, h("p", { class: "quiet" }, "Reading your passes from Stellar."));
     const returned = h("div", { class: "returned" });
+    const known = new Map<string, HTMLElement>();
+    /** Say what came back as soon as the network has it, whether or not the rest can be read. */
+    const cameBack: CameBack = (amount, passId, hash) => {
+      if (known.has(hash)) return;
+      known.set(hash, h("p", {}, h("strong", {}, `${dollars(amount)} came back`), ` from pass ${passId}. `, txLink(hash)));
+      returned.replaceChildren(...[...known.values()].reverse());
+    };
     const load = async () => {
+      dispatchEvent(new Event("money"));
       try {
         const [mine, back] = await Promise.all([readPassesOf(wallet.address), readRefunds(wallet.address).catch(() => [])]);
-        returned.replaceChildren(...back.map((r) => h("p", {}, h("strong", {}, `${dollars(r.amount)} came back`), ` from pass ${r.passId}. `, txLink(r.hash))));
+        for (const r of back.reverse()) cameBack(r.amount, r.passId, r.hash);
         list.replaceChildren(...(mine.length
-          ? mine.reverse().map((p) => onePass(wallet, p, load))
+          ? mine.reverse().map((p) => onePass(wallet, p, load, cameBack))
           : [h("div", { class: "empty stack" },
               h("p", {}, "You have no passes yet. Open the link or scan the code your shop gives you."),
               h("p", {}, "No shop yet? Try one with practice dollars."),
@@ -39,7 +47,9 @@ export function passes(): Screen {
   return { title: "My passes", el: h("div", {}, h("h1", {}, "My passes"), body) };
 }
 
-function onePass(wallet: Wallet, p: PassView, reload: () => Promise<void>): HTMLElement {
+type CameBack = (amount: bigint, passId: bigint, hash: string) => void;
+
+function onePass(wallet: Wallet, p: PassView, reload: () => Promise<void>, cameBack: CameBack): HTMLElement {
   const say = notice();
   const next = p.used + 1;
   const gone = p.shopClosed || Date.now() / 1000 > p.quietAt;
@@ -59,8 +69,12 @@ function onePass(wallet: Wallet, p: PassView, reload: () => Promise<void>): HTML
   const quit = h("button", { type: "button", onclick: async () => {
     const back = dollars(p.unusedMoney);
     if (!(await confirm(`Take back ${back}?`, `This ends the pass. ${p.visits - p.used === 1 ? "The last visit goes" : `The ${p.visits - p.used} visits left go`} away and ${back} comes to your account.${p.used < p.paidAtSale ? ` The shop was already paid for ${p.visits - p.used === 1 ? "it" : `${p.paidAtSale - p.used} of them`}, and that part doesn’t come back.` : ""}`, `Take back ${back}`, "Keep the pass"))) return;
-    if (await during(quit, say, "Taking your money back.", () =>
-      wallet.send(({ unused }) => unused.quit({ pass_id: p.id })))) await reload();
+    const hash = await during(quit, say, "Taking your money back.", () =>
+      wallet.send(({ unused }) => unused.quit({ pass_id: p.id })));
+    if (hash) {
+      cameBack(p.unusedMoney, p.id, hash);
+      await reload();
+    }
   } }, `Take back ${dollars(p.unusedMoney)}`);
 
   return h("section", { class: "mine" },

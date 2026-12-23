@@ -65,7 +65,7 @@ test("play both sides: a step that worked is never done twice or shown wrong", a
   await expect(page.locator(".notice")).toContainText("That went through");
   await expect(page.locator(".ledger")).toContainText("You paid $100");
   line.down = false;
-  await buy.click();
+  await page.getByRole("button", { name: "Check again" }).click();
   await expect(page.locator(".card .money")).toContainText("$100");
   await expect(page.locator(".member .purse")).toContainText("$400");
 
@@ -73,6 +73,7 @@ test("play both sides: a step that worked is never done twice or shown wrong", a
   await page.getByRole("button", { name: "Check in for class 1" }).click();
   await expect(page.locator(".notice")).toContainText("That went through");
   line.down = false;
+  await page.getByRole("button", { name: "Check again" }).click();
   await page.getByRole("button", { name: /Stop and take back/ }).click();
   await expect(page.locator(".result")).toContainText("took 1 class and got $90 back");
   await expect(page.locator(".ledger")).toContainText("You stopped. $90 came back");

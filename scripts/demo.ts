@@ -78,7 +78,7 @@ const [{ id: offerId }] = await readOffersOf(studio.address);
 
 say("3. Ann pays $100. The studio gets $30 now. The contract holds $70 for her");
 proof("pass bought", await ann.send(({ unused }) =>
-  unused.buy({ member: ann.address, offer_id: offerId })));
+  unused.buy({ member: ann.address, offer_id: offerId, holding: 0 })));
 const [{ id: passId }] = await readPassesOf(ann.address);
 expect("studio has", await readDollars(studio.address), 30n * ONE);
 expect("held for Ann", (await readPass(passId)).unusedMoney, 70n * ONE);

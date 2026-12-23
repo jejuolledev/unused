@@ -5,8 +5,8 @@
 You pay a studio for ten classes. A Stellar contract holds the money and pays the studio for one class each time you check in. If the studio closes or goes silent, anyone can press a button that returns the money still held, and it can only go to you.
 
 - **Live app:** ADD_LIVE_URL (open "Play both sides". It needs no wallet and takes about two minutes)
-- **Contract on testnet:** [`CCFCRWJTFPEVF4NSFQTJ5WUQFP6EOFZIJ5XXP2O24X3NDPUIAD7NAEZI`](https://stellar.expert/explorer/testnet/contract/CCFCRWJTFPEVF4NSFQTJ5WUQFP6EOFZIJ5XXP2O24X3NDPUIAD7NAEZI)
-- **Practice dollar:** [`CAAJQT2RDGAL4AP5LJWCEHKHSNF6JIQKDGSVK5MEMCYVIN6EWPSH6AC2`](https://stellar.expert/explorer/testnet/contract/CAAJQT2RDGAL4AP5LJWCEHKHSNF6JIQKDGSVK5MEMCYVIN6EWPSH6AC2)
+- **Contract on testnet:** [`CDWF4OCR73L65SN4UV2E47QSOYMVLOSGJPIRXGP75ONZX4AM2YKY5U3P`](https://stellar.expert/explorer/testnet/contract/CDWF4OCR73L65SN4UV2E47QSOYMVLOSGJPIRXGP75ONZX4AM2YKY5U3P)
+- **Practice dollar:** [`CBC6SAU5ZTHYCIBTNRTPGBEGZXPL4ETYYXU2CFPLSR3LLEGRCLDOLSCG`](https://stellar.expert/explorer/testnet/contract/CBC6SAU5ZTHYCIBTNRTPGBEGZXPL4ETYYXU2CFPLSR3LLEGRCLDOLSCG)
 
 ![Play both sides: the member's side, the punch card and the studio's side](docs/play-both-sides.png)
 
@@ -28,9 +28,9 @@ These come from `npm run demo`, where the studio takes three classes' pay on the
 
 | What happened | Transaction |
 |---|---|
-| A member paid $100 for ten classes. The studio got $30, the most it may take on day one, and the contract kept $70. | [`f38464f5…`](https://stellar.expert/explorer/testnet/tx/f38464f550ada6b1905e7984379b5c9c7c688f09791fa9c500e50454262f856c) |
-| The studio tried to check the member in without her signature. The network rejected it. | [`29f5e6ac…`](https://stellar.expert/explorer/testnet/tx/29f5e6ac22b8c849c907a637503e9863d35f0022969a3a94bc6d1d7bcf711f5f) |
-| The member had sold the pass to a second member, who took three classes. The studio went silent. A third account returned the money, and the $60 still held went to the second member, who owned the pass. | [`b7ef0a16…`](https://stellar.expert/explorer/testnet/tx/b7ef0a1666f6296e9b24d05c200c14f47b32bdfd50ec6348a3dd90d15bec8a55) |
+| A member paid $100 for ten classes. The studio got $30, the most it may take on day one, and the contract kept $70. | [`3c7fe75e…`](https://stellar.expert/explorer/testnet/tx/3c7fe75ea31fa1c01e2d51f49dddb980e1edfbc72af4dc6f10942ef4b76d4d9d) |
+| The studio tried to check the member in without her signature. The network rejected it. | [`985b5eba…`](https://stellar.expert/explorer/testnet/tx/985b5eba14ee19736a01095a57f446d5cc6224501f66f0c09f79c7534c084a08) |
+| The member had sold the pass to a second member, who took three classes. The studio went silent. A third account returned the money, and the $60 still held went to the second member, who owned the pass. | [`739fc559…`](https://stellar.expert/explorer/testnet/tx/739fc55965740abd168bede2c4b37375fad633741f5ae48c165fdef542c81975) |
 
 ## Who it is for
 
@@ -58,6 +58,7 @@ A refund button doesn't help when the person who has to press it has locked up a
 |---|---|
 | Only the member can check in. | `check_in` asks for the owner's signature |
 | A double tap can't use two visits. | `check_in` needs the next visit number |
+| A reload, a second tab or a lost answer can't charge a member twice for one purchase. | `buy` needs the number of passes the buyer saw they had |
 | The member can quit on any day and gets back every visit the shop hasn't been paid for. | `quit` |
 | If the shop closes or goes silent, or the pass runs out, anyone can return the money still held. It goes to the member, whoever presses the button. | `send_home` |
 | A member can sell the visits they have left. The buyer states the price and the visits used, and nothing is paid if either has changed. | `buy_from_member` |
@@ -90,9 +91,9 @@ The money has to sit where neither the studio nor I can touch it, and a class co
 ## Tests
 
 ```sh
-cargo test          # 25 contract tests, one of them runs random sequences and checks the books
-npm test            # 26 unit tests
-npm run test:e2e    # 7 browser tests against live testnet, passkeys and dropped connections included
+cargo test          # 26 contract tests, one of them runs random sequences and checks the books
+npm test            # 28 unit tests
+npm run test:e2e    # 13 browser tests against live testnet, passkeys and dropped connections included
 ```
 
 The browser tests need `npx playwright install chromium` once.

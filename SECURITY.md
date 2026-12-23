@@ -15,7 +15,7 @@ There is no admin, upgrade or pause function in either contract.
 | `stop_offer` | the shop that listed it | nothing. New sales stop, and sold passes are unaffected |
 | `still_open` | the shop | nothing. Restarts the silence clock |
 | `close_shop` | the shop | nothing. Makes all held money returnable |
-| `buy` | the member | the member's payment. At most 30% goes to the shop at once |
+| `buy` | the member | the member's payment. At most 30% goes to the shop at once. Refused unless the buyer states how many passes they hold |
 | `check_in` | the pass owner | the price of one visit, to the shop. Nothing for a visit that was paid at the sale |
 | `quit` | the pass owner | the money still held for the pass, to the owner |
 | `send_home` | **nobody** | the money still held, to the owner only, and only once the shop has closed or gone silent or the pass has run out |

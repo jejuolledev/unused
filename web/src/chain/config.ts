@@ -1,4 +1,4 @@
-import testnet from "../../../deployments/testnet.json";
+import testnet from "../../../deployments/testnet.json" with { type: "json" };
 
 export const NETWORK = {
   rpcUrl: "https://soroban-testnet.stellar.org",

@@ -76,8 +76,22 @@ function story(): Screen {
         await new Promise((next) => setTimeout(next, 2000));
       }
     }
-    throw new Error("That went through, but this page can’t reach Stellar to show it. Check your connection and press again.");
+    stuck();
+    throw new Error("That went through, but this page can’t reach Stellar to show it. Check your connection, then press “Check again”.");
   }
+
+  /** Nobody may act on an old picture. Reading is the only way on, and reading sends nothing. */
+  function stuck() {
+    board.inert = true;
+    look.hidden = false;
+  }
+  const look = h("button", { type: "button", class: "primary", hidden: true, onclick: async () => {
+    const seen = await during(look, say, "Checking.", async () => { await refresh(); return true; });
+    if (seen) {
+      look.hidden = true;
+      board.inert = false;
+    }
+  } }, "Check again");
 
   async function begin() {
     await during(start, say, "Setting up the studio. About 20 seconds.", async () => {
@@ -107,7 +121,6 @@ function story(): Screen {
       intro.hidden = true;
       board.hidden = false;
       again.hidden = false;
-      draw();
       await catchUp();
     });
   }
@@ -119,12 +132,11 @@ function story(): Screen {
         await run(cast!);
         await catchUp();
       } catch (cause) {
-        await refresh().catch(() => undefined); // it may have worked after all, so show what is true now
-        throw cause instanceof Refusal && cause.code === "Unsure"
-          ? new Error("Stellar hasn’t confirmed this yet. Wait a few seconds, then press again.")
-          : cause;
+        if (!(cause instanceof Refusal && cause.code === "Unsure")) throw cause;
+        stuck();
+        throw new Error("Stellar hasn’t confirmed this yet. Press “Check again” to see whether it went through.");
       } finally {
-        board.inert = false;
+        board.inert = !look.hidden;
       }
     });
 
@@ -147,7 +159,7 @@ function story(): Screen {
     await refresh();
     if (pass) return; // an earlier press went through
     const hash = await c.member.send(({ unused }) =>
-      unused.buy({ member: c.member.address, offer_id: c.offerId }));
+      unused.buy({ member: c.member.address, offer_id: c.offerId, holding: 0 }));
     record("You paid $100. The contract holds all of it", hash);
   }, true);
 
@@ -250,7 +262,7 @@ function story(): Screen {
     title: "Play both sides",
     el: h("div", { class: "try" },
       h("h1", {}, "Play both sides"),
-      intro, board, say.el, again,
+      intro, board, say.el, look, again,
       h("section", { class: "proof" },
         h("h2", {}, "What the network recorded"),
         log,

@@ -21,6 +21,7 @@ const PLAIN: Record<string, string> = {
   PassChanged: "The price or the visits changed since you looked. Nothing was paid.",
   AlreadyYours: "You already own this pass.",
   OfferStopped: "The shop has stopped selling this pass. Passes already sold still work.",
+  PassesChanged: "You weren’t charged this time. The number of passes you hold changed since this page loaded, so an earlier purchase probably went through.",
   Rejected: "Stellar rejected this, so nothing changed. Reload the page to see where things stand.",
   NotTaken: "Stellar didn’t take this transaction, so nothing changed. Wait a few seconds and try again.",
   Unsure: "Stellar hasn’t confirmed this yet, but it may still go through. Wait a minute, then reload the page and check before you try again.",
@@ -45,7 +46,7 @@ export function readable(cause: unknown): globalThis.Error {
   const text = message ? `${kind}: ${message}` : typeof cause === "string" ? cause : "no details were given";
 
   if (/NotAllowedError|timed out or was not allowed|cancell?ed/i.test(text)) {
-    return new Refusal("PasskeyCancelled", "The passkey prompt was closed. Nothing was sent.");
+    return new Refusal("PasskeyCancelled", "The passkey prompt was closed, so this step wasn’t done.");
   }
   // The practice dollar reports a low balance as error 100.
   if (/Error\(Contract, #100\)|InsufficientBalance/.test(text)) {

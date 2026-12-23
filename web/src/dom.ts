@@ -54,15 +54,20 @@ export function notice(): Notice {
   };
 }
 
-/** Run something once at a time, with the button locked while it runs. Fires "sent" when it worked. */
+/**
+ * Run something once at a time, with the button and the others on the same card
+ * locked while it runs. Fires "sent" when it worked. `failed` hears the reason.
+ */
 export async function during<T>(
   button: HTMLButtonElement,
   say: Notice,
   text: string,
   run: () => Promise<T>,
+  failed?: (code?: string) => void,
 ): Promise<T | undefined> {
   if (button.disabled) return undefined;
-  button.disabled = true;
+  const locked = [button, ...(button.closest(".mine")?.querySelectorAll("button") ?? [])].filter((b) => !b.disabled);
+  for (const b of locked) b.disabled = true;
   let unsure = false;
   say.busy(text);
   try {
@@ -73,10 +78,12 @@ export async function during<T>(
   } catch (cause) {
     say.fail(cause);
     // It may have gone through, so a second press could do it twice.
-    unsure = (cause as { code?: string }).code === "Unsure";
+    const { code } = cause as { code?: string };
+    unsure = code === "Unsure";
+    failed?.(code);
     return undefined;
   } finally {
-    button.disabled = unsure;
+    if (!unsure) for (const b of locked) b.disabled = false;
   }
 }
 

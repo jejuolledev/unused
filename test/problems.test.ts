@@ -16,8 +16,8 @@ test("reads the contract's error number out of a simulation failure", () => {
   expect((found as Refusal).code).toBe("WrongVisitNumber");
 });
 
-test("a closed passkey prompt says nothing was sent", () => {
-  expect(readable(new DOMException("x", "NotAllowedError")).message).toContain("Nothing was sent");
+test("a closed passkey prompt says the step wasn't done", () => {
+  expect(readable(new DOMException("x", "NotAllowedError")).message).toContain("this step wasn’t done");
 });
 
 test("a network fault is not blamed on the contract", () => {
