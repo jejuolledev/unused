@@ -34,6 +34,8 @@ impl Terms {
 pub struct Offer {
     pub shop: Address,
     pub terms: Terms,
+    /// False once the shop has withdrawn it. Passes already sold keep their terms.
+    pub on_sale: bool,
 }
 
 #[contracttype]

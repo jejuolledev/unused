@@ -126,6 +126,14 @@ pub fn add_shop_offer(e: &Env, shop: &Address, id: u64) -> Result<(), Error> {
     Ok(())
 }
 
+pub fn remove_shop_offer(e: &Env, shop: &Address, id: u64) {
+    let mut list = shop_offers(e, shop);
+    if let Some(i) = list.first_index_of(id) {
+        list.remove(i);
+        put(e, &Key::ShopOffers(shop.clone()), &list);
+    }
+}
+
 pub fn add_shop_pass(e: &Env, shop: &Address, index: u32, id: u64) {
     put(e, &Key::ShopPass(shop.clone(), index), &id);
 }

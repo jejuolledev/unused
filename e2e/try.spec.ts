@@ -7,7 +7,7 @@ test("the sketch on the first page shows what a closed studio costs", async ({ p
   await page.getByRole("button", { name: "Take a class" }).click();
   await expect(page.locator(".card .money")).toContainText("$60");
   await page.getByLabel("The studio shuts for good").check();
-  await expect(page.locator(".verdict")).toContainText("You lose $60");
+  await expect(page.locator(".verdict")).toContainText("You could lose $60");
   await expect(page.locator(".verdict")).toContainText("You get $60 back");
   await shot(page, "home");
   for (const width of [320, 390, 768]) {
@@ -30,8 +30,12 @@ test("play both sides, from the sale to a stranger sending the money home", asyn
   await expect(page.locator(".card .money")).toContainText("$90");
   await expect(page.locator(".studio .purse")).toContainText("$10");
 
+  await page.getByRole("link", { name: "My passes" }).click();
+  await page.getByRole("link", { name: "Play both sides" }).click();
+  await expect(page.locator(".card .money")).toContainText("$90"); // looking elsewhere keeps the story
+
   await page.getByRole("button", { name: "Check in without the member" }).click();
-  await expect(page.locator(".ledger")).toContainText("Stellar threw it out");
+  await expect(page.locator(".ledger")).toContainText("Stellar rejected it");
   await expect(page.locator(".card .money")).toContainText("$90");
   await shot(page, "try-refused");
 
@@ -39,7 +43,7 @@ test("play both sides, from the sale to a stranger sending the money home", asyn
   await expect(page.locator(".clock")).toBeVisible();
   await shot(page, "try-silent");
   await page.getByRole("button", { name: "Return the money, as a stranger" }).click({ timeout: 90_000 });
-  await expect(page.locator(".result")).toContainText("The rest came back");
+  await expect(page.locator(".result")).toContainText("got $90 back");
   await expect(page.locator(".member .purse")).toContainText("$490");
   await expect(page.locator(".studio .purse")).toContainText("$10");
   await shot(page, "try-end");

@@ -25,3 +25,12 @@ test("a network fault is not blamed on the contract", () => {
   expect(found).not.toBeInstanceOf(Refusal);
   expect(found.message).toContain("did not answer");
 });
+
+test("a slow confirmation is not mistaken for a dead network", () => {
+  expect(readable(new Error("Waited 30 seconds, ledger 5021429")).message).not.toContain("did not answer");
+});
+
+test("a plain object is never shown as [object Object]", () => {
+  expect(readable({ code: 7 }).message).not.toContain("[object");
+  expect(readable({ message: "bad thing" }).message).toContain("bad thing");
+});

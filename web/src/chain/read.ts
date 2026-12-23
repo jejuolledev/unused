@@ -148,29 +148,48 @@ export interface Visit {
 }
 
 /** Testnet closes a ledger about every five seconds, so this is close to half a day. */
-const DESK_LEDGERS = 8_000;
+const RECENT_LEDGERS = 8_000;
 
-/** Check-ins at a shop over the last half day, newest first, read from contract events. */
-export async function readVisits(shop: string): Promise<Visit[]> {
+/** The contract's own events of one kind about one account, newest first. */
+async function recent(kind: string, about: string, more: string[] = []) {
   try {
     const { sequence } = await server.getLatestLedger();
     const topics = [[
-      nativeToScVal("checked_in", { type: "symbol" }).toXdr("base64"),
-      new Address(shop).toScVal().toXdr("base64"),
-      "*",
+      nativeToScVal(kind, { type: "symbol" }).toXdr("base64"),
+      new Address(about).toScVal().toXdr("base64"),
+      ...more,
     ]];
     const { events } = await server.getEvents({
-      startLedger: Math.max(1, sequence - DESK_LEDGERS),
+      startLedger: Math.max(1, sequence - RECENT_LEDGERS),
       filters: [{ type: "contract", contractIds: [CONTRACTS.unused], topics }],
       limit: 1000,
     });
-    return events.map((event) => {
-      const data = scValToNative(event.value) as { pass_id: bigint; visit_no: number };
-      return { passId: data.pass_id, visit: data.visit_no, at: new Date(event.ledgerClosedAt), hash: event.txHash };
-    }).reverse();
+    return events.reverse();
   } catch (cause) {
     throw readable(cause);
   }
+}
+
+/** Check-ins at a shop over the last half day. */
+export async function readVisits(shop: string): Promise<Visit[]> {
+  return (await recent("checked_in", shop, ["*"])).map((event) => {
+    const data = scValToNative(event.value) as { pass_id: bigint; visit_no: number };
+    return { passId: data.pass_id, visit: data.visit_no, at: new Date(event.ledgerClosedAt), hash: event.txHash };
+  });
+}
+
+export interface Refund {
+  passId: bigint;
+  amount: bigint;
+  hash: string;
+}
+
+/** Money that came back to a member over the last half day, whoever sent it. */
+export async function readRefunds(member: string): Promise<Refund[]> {
+  return (await recent("money_returned", member)).map((event) => {
+    const data = scValToNative(event.value) as { pass_id: bigint; amount: bigint };
+    return { passId: data.pass_id, amount: data.amount, hash: event.txHash };
+  });
 }
 
 export const readDollars = (address: string) => plain(dollar.balance({ account: address }));

@@ -72,6 +72,8 @@ input:user-invalid { border-color: var(--bad); }
 details summary { cursor: pointer; font-weight: 600; padding-block: 12px; }
 details form { padding-top: 8px; }
 details form > button { margin-top: 16px; }
+.returned:empty { display: none; }
+.returned strong { color: var(--good); }
 .copy { overflow-wrap: anywhere; font-size: 0.9375rem; }
 
 /* the card */
@@ -110,9 +112,14 @@ h1 + .reason { margin-block: 16px 24px; }
 
 /* both sides */
 .try { display: grid; gap: 24px; }
-/* Keep the line's space, so the board does not jump when a message comes and goes. */
-.try > .notice { display: block; margin: 0; min-height: 1.5em; }
-.tryhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; }
+/* The message follows the reader, because the button may be far from the top on a phone. */
+.try > .notice { position: sticky; bottom: 12px; z-index: 2; margin: 0; padding: 12px 16px; border-radius: 12px; background: var(--ink); color: #fff; }
+.try > .notice[data-kind="busy"]::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 10px; border: 2px solid #ffffff60; border-top-color: #fff; border-radius: 50%; animation: turn 0.8s linear infinite; }
+.try > .notice[data-kind="fail"] { background: var(--bad); }
+@keyframes turn { to { transform: rotate(360deg); } }
+.try > button { justify-self: start; }
+.board[inert] button { opacity: 0.45; }
+.blocked { font-weight: 600; color: var(--bad); }
 .intro { display: grid; gap: 20px; justify-items: start; }
 .board { display: grid; gap: 24px; }
 .side { background: var(--panel); border-radius: 12px; padding: 24px; display: grid; gap: 16px; align-content: start; }
@@ -174,6 +181,8 @@ dialog p { margin-block: 12px 20px; }
   .hero { gap: 24px; padding-block: 0 48px; }
   .hero > div:first-child { gap: 16px; }
   .cardspot { order: -1; }
+  .board { gap: 16px; }
+  .ledger li { flex-direction: column; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::after { animation: none !important; transition: none !important; }

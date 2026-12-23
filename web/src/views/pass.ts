@@ -1,5 +1,5 @@
 import { passCard } from "../card";
-import { dollars } from "../chain/money";
+import { dollars, price as toPay } from "../chain/money";
 import { readPass, type PassView } from "../chain/read";
 import { ThrowawayWallet, type Wallet } from "../chain/wallets";
 import { during, h, notice, type Screen } from "../dom";
@@ -17,6 +17,7 @@ export function pass(id: bigint): Screen {
       const p = await readPass(id);
       body.replaceChildren(h("div", { class: "offer" }, h("div", {}, h("h1", {}, `Pass ${id}`), detail(p), result), passCard({ ...p, seenByOthers: true })));
     } catch (cause) {
+      if (result.hasChildNodes()) return; // the money is back; a failed second look must not hide that
       body.replaceChildren(h("h1", {}, "This pass can’t be shown"), h("p", {}, (cause as Error).message), h("p", {}, h("a", { href: "#/" }, "Go to the start")));
     }
   }
@@ -32,7 +33,7 @@ export function pass(id: bigint): Screen {
     if (p.askingPrice !== null) return forSale(p, p.askingPrice);
     return h("div", {},
       h("p", {}, `It belongs to ${short(p.owner)} and is not for sale. The shop is active.`),
-      h("p", { class: "quiet" }, `If nobody checks in at ${p.shopName} before ${new Date(p.quietAt * 1000).toLocaleString()}, anyone can return the money from this page.`));
+      h("p", { class: "quiet" }, `If nobody checks in at ${p.shopName} and the shop doesn’t say it is open, anyone can return the money from this page after ${new Date(Math.min(p.quietAt, p.expiresAt) * 1000).toLocaleString()}.`));
   }
 
   function rescue(p: PassView) {
@@ -61,20 +62,20 @@ export function pass(id: bigint): Screen {
         return;
       }
       const buy = h("button", { type: "button", class: "primary big", onclick: async () => {
-        const hash = await during(buy, say, "Paying the member. Approve the passkey when it asks.", async () => {
+        const hash = await during(buy, say, "Paying the member. Confirm with your fingerprint or face when asked.", async () => {
           await withEnough(wallet, price);
           return wallet.send(({ unused }) =>
             unused.buy_from_member({ buyer: wallet.address, pass_id: p.id, price, used: p.used }));
         });
         if (hash) location.hash = "#/passes";
-      } }, `Buy ${left} visits for ${dollars(price)}`);
+      } }, `Buy ${left} visits for ${toPay(price)}`);
       act.replaceChildren(buy, say.el);
     };
     void withAccount(act, "Make an account to hold the pass", ready);
     return h("div", {},
       h("dl", { class: "terms" },
         h("div", {}, h("dt", {}, "Visits left"), h("dd", {}, `${left} of ${p.visits}`)),
-        h("div", {}, h("dt", {}, "Price"), h("dd", {}, dollars(price))),
+        h("div", {}, h("dt", {}, "Price"), h("dd", {}, toPay(price))),
         h("div", {}, h("dt", {}, "You get back if you stop later"), h("dd", {}, dollars(p.unusedMoney))),
         h("div", {}, h("dt", {}, "Use them before"), h("dd", {}, new Date(p.expiresAt * 1000).toLocaleDateString()))),
       price > p.unusedMoney && h("p", {}, `At the desk these visits cost ${dollars(p.perVisit * BigInt(left))}. The shop was paid for some of them already, so that part can’t come back as money.`),

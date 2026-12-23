@@ -63,6 +63,7 @@ export async function during<T>(
 ): Promise<T | undefined> {
   if (button.disabled) return undefined;
   button.disabled = true;
+  let unsure = false;
   say.busy(text);
   try {
     const result = await run();
@@ -71,9 +72,11 @@ export async function during<T>(
     return result;
   } catch (cause) {
     say.fail(cause);
+    // It may have gone through, so a second press could do it twice.
+    unsure = (cause as { code?: string }).code === "Unsure";
     return undefined;
   } finally {
-    button.disabled = false;
+    button.disabled = unsure;
   }
 }
 

@@ -9,7 +9,7 @@ const PLAIN: Record<string, string> = {
   ShopStillOpen: "This shop is still active, so only the member can take the money back.",
   NoSuchOffer: "There is no pass on sale at this link. Ask the shop for its code.",
   TooManyOffers: "A shop can list 20 passes at most.",
-  BadName: "Use a name between 1 and 64 characters.",
+  BadName: "That name is empty or too long. Try a shorter one.",
   BadTerms: "Those terms are outside what the contract allows.",
   NoSuchPass: "There is no pass with this number.",
   PassFinished: "This pass is finished. Its money has already gone out.",
@@ -20,6 +20,9 @@ const PLAIN: Record<string, string> = {
   NotForSale: "This pass is no longer for sale.",
   PassChanged: "The price or the visits changed since you looked. Nothing was paid.",
   AlreadyYours: "You already own this pass.",
+  OfferStopped: "The shop has stopped selling this pass. Passes already sold still work.",
+  Rejected: "Stellar rejected this, so nothing changed. Reload the page to see where things stand.",
+  Unsure: "Stellar hasn’t confirmed this yet, but it may still go through. Look at your passes before you try again, so you don’t pay twice.",
 };
 
 /** A refusal the contract explained, as opposed to a network fault. */
@@ -37,7 +40,8 @@ export function refusal(code: string): Refusal {
 /** Turn anything thrown on the way to the network into something readable. */
 export function readable(cause: unknown): globalThis.Error {
   if (cause instanceof Refusal) return cause;
-  const text = cause instanceof globalThis.Error ? `${cause.name}: ${cause.message}` : String(cause);
+  const { name: kind = "Error", message } = (cause ?? {}) as { name?: string; message?: string };
+  const text = message ? `${kind}: ${message}` : typeof cause === "string" ? cause : "no details were given";
 
   if (/NotAllowedError|timed out or was not allowed|cancell?ed/i.test(text)) {
     return new Refusal("PasskeyCancelled", "The passkey prompt was closed. Nothing was sent.");
@@ -49,7 +53,7 @@ export function readable(cause: unknown): globalThis.Error {
   const number = /Error\(Contract, #(\d+)\)/.exec(text)?.[1];
   const name = number && (Codes as Record<string, { message: string }>)[number]?.message;
   if (name) return refusal(name);
-  if (/fetch|network|ECONN|ENOTFOUND|429|50\d/i.test(text)) {
+  if (/fetch|network|ECONN|ENOTFOUND|\b(429|50[0-4])\b/i.test(text)) {
     return new globalThis.Error("Stellar testnet did not answer. Wait a few seconds and try again.");
   }
   return new globalThis.Error(`Something went wrong: ${text.slice(0, 200)}`);

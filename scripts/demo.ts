@@ -53,9 +53,9 @@ say("1. Four new accounts: a studio, two members and a stranger");
 const [studio, ann, bea, stranger] = await Promise.all(
   Array.from({ length: 4 }, () => ThrowawayWallet.create()),
 );
-await Promise.all(
-  [ann, bea].map((who) => who.send(({ dollar }) => dollar.take({ to: who.address }))),
-);
+for (const [name, who] of [["Ann", ann], ["Bea", bea]] as const) {
+  proof(`${name} took practice dollars`, await who.send(({ dollar }) => dollar.take({ to: who.address })));
+}
 const startAnn = await readDollars(ann.address);
 expect("Ann has practice dollars", startAnn, 500n * ONE);
 
@@ -97,7 +97,7 @@ expect("refused", forged.refused, true);
 expect("held for Ann", (await readPass(passId)).unusedMoney, 70n * ONE);
 
 say("6. Ann moves away. Stopping would give her $70, so she sells her 9 classes to Bea for $80");
-await ann.send(({ unused }) => unused.set_asking_price({ pass_id: passId, price: 80n * ONE }));
+proof("asking $80", await ann.send(({ unused }) => unused.set_asking_price({ pass_id: passId, price: 80n * ONE })));
 proof("resold", await bea.send(({ unused }) =>
   unused.buy_from_member({ buyer: bea.address, pass_id: passId, price: 80n * ONE, used: 1 })));
 expect("Ann paid in total", startAnn - (await readDollars(ann.address)), 20n * ONE);

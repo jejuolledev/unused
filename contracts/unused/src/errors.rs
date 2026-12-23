@@ -25,4 +25,6 @@ pub enum Error {
     /// The price or the number of used visits is not what the buyer saw.
     PassChanged = 17,
     AlreadyYours = 18,
+    /// The shop took this pass off sale.
+    OfferStopped = 19,
 }

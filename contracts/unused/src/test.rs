@@ -223,6 +223,32 @@ fn a_member_can_still_check_in_after_the_limit_and_that_restarts_the_clock() {
 }
 
 #[test]
+fn a_shop_can_withdraw_a_pass_without_touching_the_ones_it_sold() {
+    let w = world();
+    let offer = w.app.add_offer(&w.shop, &terms(&w.e));
+    let id = w.app.buy(&w.ann, &offer);
+    // Nobody but the shop that listed it.
+    w.app.open_shop(&w.bea, &String::from_str(&w.e, "Other"));
+    assert_eq!(
+        w.app.try_stop_offer(&w.bea, &offer),
+        Err(Ok(Error::NoSuchOffer))
+    );
+    w.app.stop_offer(&w.shop, &offer);
+    assert_eq!(w.app.offers_of(&w.shop).len(), 0);
+    assert_eq!(w.app.try_buy(&w.bea, &offer), Err(Ok(Error::OfferStopped)));
+    assert_eq!(
+        w.app.try_stop_offer(&w.shop, &offer),
+        Err(Ok(Error::OfferStopped))
+    );
+    // Ann's pass still works, can be resold and still pays back.
+    w.app.check_in(&id, &1);
+    w.app.set_asking_price(&id, &Some(170 * 10_000_000));
+    w.app.buy_from_member(&w.bea, &id, &(170 * 10_000_000), &1);
+    assert_eq!(w.app.quit(&id), 16 * PER_VISIT);
+    w.solvent();
+}
+
+#[test]
 fn a_closed_shop_cannot_open_again() {
     let w = world();
     w.app.close_shop(&w.shop);
@@ -264,6 +290,7 @@ fn every_signed_action_fails_without_the_signature() {
     w.e.set_auths(&[]);
     assert!(w.app.try_open_shop(&w.bea, &name).is_err());
     assert!(w.app.try_add_offer(&w.shop, &t).is_err());
+    assert!(w.app.try_stop_offer(&w.shop, &offer).is_err());
     assert!(w.app.try_still_open(&w.shop).is_err());
     assert!(w.app.try_close_shop(&w.shop).is_err());
     assert!(w.app.try_buy(&w.bea, &offer).is_err());

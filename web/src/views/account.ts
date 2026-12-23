@@ -34,8 +34,8 @@ function signIn(why: string, onReady: (wallet: Wallet) => void): HTMLElement {
   const say = notice();
   const name = h("input", { id: "who", name: "who", autocomplete: "nickname", maxlength: 40, required: true });
   const make = h("button", { class: "primary" }, "Create an account");
-  const open = h("button", { type: "button", hidden: true, onclick: () => enter(open, "Waiting for your passkey.", async () =>
-    (await passkey()).openWallet()) }, "Use my passkey");
+  const open = h("button", { type: "button", hidden: true, onclick: () => enter(open, "Waiting for your fingerprint, face or screen lock.", async () =>
+    (await passkey()).openWallet()) }, "Sign in with your fingerprint or face");
   void passkey().then((p) => { open.hidden = !p.hasAccountHere(); });
 
   async function enter(button: HTMLButtonElement, text: string, get: () => Promise<Wallet>) {
@@ -51,7 +51,7 @@ function signIn(why: string, onReady: (wallet: Wallet) => void): HTMLElement {
     h("p", {}, "Your fingerprint, face or screen lock is the key. There is no seed phrase and no wallet app."),
     h("form", { onsubmit: (event: Event) => {
       event.preventDefault();
-      void enter(make, "Approve the passkey, then wait about 20 seconds while Stellar opens your account.", async () =>
+      void enter(make, "Confirm with your fingerprint, face or screen lock, then wait about 20 seconds while Stellar opens your account.", async () =>
         (await passkey()).createWallet(name.value.trim()));
     } },
       h("label", { for: "who" }, "Your name, shown only on this device"),
@@ -66,6 +66,8 @@ function signIn(why: string, onReady: (wallet: Wallet) => void): HTMLElement {
 export function purse(wallet: Wallet, onChange: () => void): HTMLElement {
   const say = notice();
   const amount = h("strong", {}, "…");
+  const who = h("span", {});
+  void passkey().then((p) => { if (p.savedName()) who.textContent = ` for ${p.savedName()}`; });
   const load = () => readDollars(wallet.address).then(
     (value) => { amount.textContent = dollars(value); },
     () => { amount.textContent = "Unknown"; });
@@ -79,8 +81,15 @@ export function purse(wallet: Wallet, onChange: () => void): HTMLElement {
     current = null;
     onChange();
   } }, "Sign out");
-  return h("div", { class: "purseline" },
-    h("p", {}, amount, ` in account ${short(wallet.address)}`),
+  const el = h("div", { class: "purseline" },
+    h("p", {}, amount, who, ` in account ${short(wallet.address)}`),
     h("div", { class: "row" }, take, leave),
     say.el);
+  // Money can arrive while the screen is open, such as a shop's share of a sale.
+  const refresh = () => {
+    if (el.isConnected) void load();
+    else removeEventListener("money", refresh);
+  };
+  addEventListener("money", refresh);
+  return el;
 }

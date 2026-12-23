@@ -39,6 +39,7 @@ export function shop(): Screen {
     const say = notice();
     const id = uid("name");
     const name = h("input", { id, required: true, maxlength: 40, autocomplete: "organization" });
+    name.addEventListener("input", () => tooLong(name));
     const open = h("button", { class: "primary" }, "Open the shop");
     return h("form", { class: "panel", onsubmit: async (event: Event) => {
       event.preventDefault();
@@ -51,11 +52,21 @@ export function shop(): Screen {
   }
 
   function counter(wallet: Wallet, mine: Shop) {
+    const say = notice();
+    const adding = newPass(wallet, mine.name, async () => {
+      adding.open = false;
+      await load();
+      say.done("On sale. Show members the code below, or send them the link.");
+      saleSection.scrollIntoView({ block: "start" });
+    });
     const sold = h("div", {}, h("p", { class: "quiet" }, "Reading your members’ passes."));
     const offers = h("div", { class: "offers" });
     const visits = h("div", {}, h("p", { class: "quiet" }, "Reading today’s check-ins."));
     let shown = 20;
     const older = h("button", { type: "button", hidden: true, onclick: () => { shown += 20; void load(); } }, "Show older passes");
+
+    const saleSection = h("section", {}, h("h3", {}, "On sale"), say.el, offers, adding);
+    let fresh = true;
 
     async function load() {
       const latest = await readShop(wallet.address);
@@ -65,7 +76,14 @@ export function shop(): Screen {
         readSold(wallet.address, latest.passes_sold, Math.min(shown, 50)),
         readVisits(wallet.address),
       ]);
-      offers.replaceChildren(...listed.reverse().map(onSale));
+      // A shop with nothing on sale has one job, so put that first.
+      if (fresh && !listed.length && !mine.closed) {
+        adding.open = true;
+        saleSection.parentElement?.querySelector(".shophead")?.after(saleSection);
+      }
+      fresh = false;
+      offers.replaceChildren(...listed.reverse().map((o) => onSale(wallet, o, load)));
+      dispatchEvent(new Event("money"));
       visits.replaceChildren(desk(recent));
       sold.replaceChildren(members(passes));
       older.hidden = shown >= Math.min(latest.passes_sold, 50);
@@ -77,7 +95,7 @@ export function shop(): Screen {
       h("div", { class: "shophead" }, h("h2", {}, mine.name), mine.closed && h("p", {}, "Closed for good")),
       h("section", {}, h("h3", {}, "At the desk"), visits),
       h("section", {}, h("h3", {}, "Passes sold"), sold, older),
-      !mine.closed && h("section", {}, h("h3", {}, "On sale"), offers, newPass(wallet, load)),
+      !mine.closed && saleSection,
       !mine.closed && lifeSigns(wallet, render));
   }
 
@@ -88,10 +106,14 @@ export function shop(): Screen {
   };
 }
 
+/** The contract counts bytes, and a Korean letter takes three. */
+const tooLong = (input: HTMLInputElement) =>
+  input.setCustomValidity(new TextEncoder().encode(input.value.trim()).length > 64 ? "That name is too long. Try a shorter one." : "");
+
 /** Who has just walked in. The number matches the one on the member's screen. */
 function desk(recent: Visit[]): HTMLElement {
   if (!recent.length) {
-    return h("p", { class: "empty" }, "Nobody has checked in over the last few hours. A check-in shows up here within ten seconds or so.");
+    return h("p", { class: "empty" }, "Nobody has checked in over the last few hours. A check-in shows up here within ten seconds or so, with the pass number from the member’s screen.");
   }
   const JUST_NOW = 3 * 60_000;
   return h("div", { class: "scroll" }, h("table", { class: "desk" },
@@ -120,7 +142,13 @@ function members(passes: PassView[]): HTMLElement {
     }))));
 }
 
-function onSale(o: OfferView): HTMLElement {
+function onSale(wallet: Wallet, o: OfferView, reload: () => Promise<void>): HTMLElement {
+  const say = notice();
+  const stop = h("button", { type: "button", class: "text", onclick: async () => {
+    if (!(await confirm("Stop selling this pass?", "Members who already bought it keep it on the same terms.", "Stop selling", "Keep selling"))) return;
+    if (await during(stop, say, "Taking it off sale.", () =>
+      wallet.send(({ unused }) => unused.stop_offer({ shop: wallet.address, offer_id: o.id })))) await reload();
+  } }, "Stop selling");
   const link = appLink(`/offer/${o.id}`);
   const code = h("div", { class: "qr", role: "img", "aria-label": `Code that opens ${link}` });
   code.innerHTML = renderSVG(link, { border: 2, whiteColor: "#ffffff", blackColor: "#14233b" });
@@ -128,16 +156,19 @@ function onSale(o: OfferView): HTMLElement {
     h("div", {},
       h("h4", {}, o.offer.terms.title),
       h("p", {}, `${dollars(o.price)} for ${o.offer.terms.visits} visits`),
-      h("p", { class: "copy" }, h("a", { href: link }, link))));
+      h("p", { class: "copy" }, h("a", { href: link }, link)),
+      stop, say.el));
 }
 
 /** Terms with a live preview of the card a member will get. */
-function newPass(wallet: Wallet, reload: () => Promise<void>): HTMLElement {
+function newPass(wallet: Wallet, shopName: string, added: () => Promise<void>): HTMLDetailsElement {
   const say = notice();
   const field = (label: string, props: Record<string, unknown>) => {
     const id = uid("f");
     const input = h("input", { id, required: true, ...props });
-    return { input, el: h("div", { class: "field" }, h("label", { for: id }, label), input) };
+    const hint = h("p", { class: "quiet", id: `${id}-hint` });
+    input.setAttribute("aria-describedby", hint.id);
+    return { input, hint, el: h("div", { class: "field" }, h("label", { for: id }, label), input, hint) };
   };
   const title = field("What members call it", { value: "10 classes", maxlength: 40 });
   const visits = field("Visits", { type: "number", min: 1, max: 100, value: 10 });
@@ -145,6 +176,8 @@ function newPass(wallet: Wallet, reload: () => Promise<void>): HTMLElement {
   const upfront = field("Visits you are paid for on the day of the sale", { type: "number", min: 0, value: 0 });
   const valid = field("Days to use it", { type: "number", min: 2, max: 366, value: 90 });
   const quiet = field("Days of silence before anyone can return members’ money", { type: "number", min: 1, max: 60, value: 14 });
+  valid.hint.textContent = "After that, the money for visits they didn’t take goes back to the member.";
+  title.input.addEventListener("input", () => tooLong(title.input));
   const all = [title, visits, price, upfront, valid, quiet];
   const preview = h("div", {});
   const add = h("button", { class: "primary" }, "Put it on sale");
@@ -153,6 +186,8 @@ function newPass(wallet: Wallet, reload: () => Promise<void>): HTMLElement {
     const n = Number(visits.input.value);
     const most = Math.floor(n * 0.3);
     upfront.input.max = String(most);
+    const perVisit = parseDollars(price.input.value);
+    upfront.hint.textContent = `Up to ${most}.${perVisit === null ? "" : ` You get ${dollars(perVisit * BigInt(Math.min(most, Math.max(0, Math.floor(Number(upfront.input.value) || 0)))))} at the sale and ${dollars(perVisit)} for each visit after that.`}`;
     upfront.input.setCustomValidity(Number(upfront.input.value) > most
       ? `The contract lets a shop take 30% on the day of the sale. For ${n} visits that is ${most}.` : "");
     quiet.input.setCustomValidity(Number(quiet.input.value) >= Number(valid.input.value)
@@ -169,9 +204,9 @@ function newPass(wallet: Wallet, reload: () => Promise<void>): HTMLElement {
     const t = terms();
     if (!t) return;
     preview.replaceChildren(passCard({
-      shopName: "Your shop", title: `${t.title}, ${dollars(t.per_visit * BigInt(t.visits))}`,
+      shopName, seenByOthers: true, title: `${t.title}, ${dollars(t.per_visit * BigInt(t.visits))}`,
       visits: t.visits, used: 0, paidAtSale: t.paid_at_sale,
-      unusedMoney: heldFor({ shop: "", terms: t }, 0), status: "active",
+      unusedMoney: heldFor({ shop: "", terms: t, on_sale: true }, 0), status: "active",
     }));
   }
   draw();
@@ -183,9 +218,9 @@ function newPass(wallet: Wallet, reload: () => Promise<void>): HTMLElement {
         const t = terms();
         if (!t) return;
         if (await during(add, say, "Putting it on sale.", () =>
-          wallet.send(({ unused }) => unused.add_offer({ shop: wallet.address, terms: t })))) await reload();
+          wallet.send(({ unused }) => unused.add_offer({ shop: wallet.address, terms: t })))) await added();
       } }, all.map(({ el }) => el),
-        h("p", { class: "quiet" }, "These terms can’t change later, for you or for anyone who bought. To change something, put a new pass on sale."),
+        h("p", { class: "quiet" }, "These terms can’t change later, for you or for anyone who bought. To change something, stop selling this pass and put a new one on sale."),
         h("div", { class: "row" }, add), say.el),
       preview));
 }

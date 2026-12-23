@@ -74,11 +74,30 @@ impl Unused {
             &Offer {
                 shop: shop.clone(),
                 terms,
+                on_sale: true,
             },
         );
         store::add_shop_offer(&e, &shop, id)?;
         OfferAdded { shop, offer_id: id }.publish(&e);
         Ok(id)
+    }
+
+    /// Stop selling a pass. Members who already bought it keep it on the same
+    /// terms, and it no longer counts towards the shop's limit.
+    pub fn stop_offer(e: Env, shop: Address, offer_id: u64) -> Result<(), Error> {
+        shop.require_auth();
+        let mut offer = store::offer(&e, offer_id)?;
+        if offer.shop != shop {
+            return Err(Error::NoSuchOffer);
+        }
+        if !offer.on_sale {
+            return Err(Error::OfferStopped);
+        }
+        offer.on_sale = false;
+        store::set_offer(&e, offer_id, &offer);
+        store::remove_shop_offer(&e, &shop, offer_id);
+        OfferWithdrawn { shop, offer_id }.publish(&e);
+        Ok(())
     }
 
     /// The shop says it is still in business. A member check-in counts as well,
@@ -115,6 +134,9 @@ impl Unused {
     pub fn buy(e: Env, member: Address, offer_id: u64) -> Result<u64, Error> {
         member.require_auth();
         let offer = store::offer(&e, offer_id)?;
+        if !offer.on_sale {
+            return Err(Error::OfferStopped);
+        }
         let mut shop = store::shop(&e, &offer.shop)?;
         if shop.closed {
             return Err(Error::ShopClosed);

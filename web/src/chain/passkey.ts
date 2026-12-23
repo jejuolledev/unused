@@ -1,7 +1,7 @@
 import { IndexedDBStorage, SmartAccountKit } from "smart-account-kit";
 import { NETWORK, PASSKEY } from "./config";
 import { readable } from "./problems";
-import { clients, fundedKey, refuseEarly, type Wallet } from "./wallets";
+import { clients, fundedKey, refuseEarly, settle, type Wallet } from "./wallets";
 
 /**
  * This browser's fee payer: a testnet key that opens the smart account and pays
@@ -9,6 +9,7 @@ import { clients, fundedKey, refuseEarly, type Wallet } from "./wallets";
  * answer to the passkey. A public release would use a relayer here instead.
  */
 const FEE_KEY = "unused.testnet-fee-key";
+const NAME_KEY = "unused.name";
 
 async function feeSecret(): Promise<string> {
   const saved = localStorage.getItem(FEE_KEY);
@@ -18,8 +19,11 @@ async function feeSecret(): Promise<string> {
   return secret;
 }
 
+/** What this person called themselves here. It never leaves the browser. */
+export const savedName = () => localStorage.getItem(NAME_KEY) ?? "";
+
 /** Whether an account was made in this browser before. */
-export const hasAccountHere = () => localStorage.getItem(FEE_KEY) !== null;
+export const hasAccountHere = () => localStorage.getItem(NAME_KEY) !== null;
 
 let loading: Promise<SmartAccountKit> | null = null;
 
@@ -36,6 +40,11 @@ function kit(): Promise<SmartAccountKit> {
   return loading;
 }
 
+const settleOr = async ({ hash, error }: { hash?: string; error?: unknown }): Promise<string> => {
+  if (!hash) throw error;
+  return settle(hash);
+};
+
 const reader = clients();
 
 function wallet(address: string): Wallet {
@@ -46,7 +55,8 @@ function wallet(address: string): Wallet {
         const tx = await build(reader);
         refuseEarly(tx);
         const sent = await (await kit()).signAndSubmit(tx);
-        if (!sent.success) throw sent.error;
+        // The kit gives up after ten looks. The transaction may still go through, so keep looking.
+        if (!sent.success) return await settleOr(sent);
         return sent.hash;
       } catch (cause) {
         throw readable(cause);
@@ -73,7 +83,8 @@ export async function rememberedWallet(): Promise<Wallet | null> {
 export async function createWallet(name: string): Promise<Wallet> {
   try {
     const made = await (await kit()).createWallet("Unused", name, { autoSubmit: true });
-    if (made.submitResult && !made.submitResult.success) throw made.submitResult.error;
+    if (made.submitResult && !made.submitResult.success) await settleOr(made.submitResult);
+    localStorage.setItem(NAME_KEY, name);
     return wallet(made.contractId);
   } catch (cause) {
     throw readable(cause);

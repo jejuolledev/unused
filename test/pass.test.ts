@@ -3,7 +3,7 @@ import { describePass, heldFor } from "../web/src/chain/read";
 import { PassState, type Offer, type Pass, type Shop } from "../web/src/generated/unused/types";
 
 const offer: Offer = {
-  shop: "GSHOP",
+  on_sale: true, shop: "GSHOP",
   terms: { title: "10 classes", visits: 10, per_visit: 100n, paid_at_sale: 2, valid_secs: 900n, quiet_secs: 60n },
 };
 const shop: Shop = { name: "Riverside", closed: false, last_seen: 1000n, offers_made: 1, passes_sold: 1 } as unknown as Shop;

@@ -21,6 +21,13 @@ pub struct OfferAdded {
 }
 
 #[contractevent]
+pub struct OfferWithdrawn {
+    #[topic]
+    pub shop: Address,
+    pub offer_id: u64,
+}
+
+#[contractevent]
 pub struct PassBought {
     #[topic]
     pub shop: Address,

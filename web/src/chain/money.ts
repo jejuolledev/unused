@@ -10,6 +10,9 @@ export function dollars(amount: bigint): string {
   return `${sign}$${whole}${cents ? `.${cents.toString().padStart(2, "0")}` : ""}`;
 }
 
+/** A price rounds up instead, so nobody pays more than they were shown. */
+export const price = (amount: bigint) => dollars(((amount + 99_999n) / 100_000n) * 100_000n);
+
 /** "12.50" to units. Returns null for anything that is not a plain positive price. */
 export function parseDollars(text: string): bigint | null {
   const match = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec(text.trim());

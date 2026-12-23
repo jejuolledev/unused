@@ -58,7 +58,9 @@ foot.append(books, h("p", {},
   h("a", { href: contractUrl(CONTRACTS.unused), target: "_blank", rel: "noreferrer" }, "The contract")));
 const showBooks = () => readBooks().then(
   ({ owed, balance }) => {
-    books.textContent = `The contract owes members ${dollars(owed)} and holds ${dollars(balance)}.`;
+    books.textContent = owed
+      ? `Across everyone testing Unused, the contract owes members ${dollars(owed)} and holds ${dollars(balance)}.`
+      : "";
   },
   () => { books.textContent = "Stellar testnet is not answering right now."; },
 );

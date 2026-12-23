@@ -3,7 +3,7 @@ import { basicNodeSigner, type AssembledTransaction } from "@stellar/stellar-sdk
 import { Client as Dollar } from "../generated/practice_dollar/client";
 import { Client as Unused } from "../generated/unused/client";
 import { CONTRACTS, NETWORK } from "./config";
-import { readable, Refusal } from "./problems";
+import { readable, Refusal, refusal } from "./problems";
 
 export interface Clients {
   unused: Unused;
@@ -38,6 +38,18 @@ export function refuseEarly(tx: AssembledTransaction<unknown>): void {
   if (tx.simulation && rpc.Api.isSimulationError(tx.simulation)) {
     throw readable(new Error(tx.simulation.error));
   }
+}
+
+/**
+ * Wait until the network has decided. A hash only means the transaction was
+ * sent: it can still fail, or take longer than we waited.
+ */
+export async function settle(hash: string, attempts = 60): Promise<string> {
+  // Already sent, so losing the connection here is not a reason to say "try again".
+  const { status } = await server.pollTransaction(hash, { attempts }).catch(() => ({ status: "NOT_FOUND" }));
+  if (status === "FAILED") throw refusal("Rejected");
+  if (status !== "SUCCESS") throw refusal("Unsure");
+  return hash;
 }
 
 /** A new testnet key with test XLM in it, enough to pay network fees. */
@@ -95,10 +107,12 @@ export class ThrowawayWallet implements Wallet {
       try {
         const tx = await build(this.#clients);
         refuseEarly(tx);
-        const done = await tx.signAndSend();
-        const hash = done.sendTransactionResponse?.hash;
-        if (!hash) throw new Error("The network returned no transaction hash.");
-        return hash;
+        await tx.sign();
+        const { hash, status } = await server.sendTransaction(tx.signed!);
+        if (status === "ERROR" || status === "TRY_AGAIN_LATER") {
+          throw new Error("The network would not take the transaction.");
+        }
+        return await settle(hash);
       } catch (cause) {
         throw readable(cause);
       }

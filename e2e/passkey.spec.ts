@@ -12,7 +12,7 @@ test("a shop and two members, each with a passkey on their own device", async ({
   await shop.getByRole("button", { name: "Open the shop" }).click();
   await expect(shop.getByRole("heading", { name: "Harbor Climbing" })).toBeVisible();
 
-  await shop.getByText("Put a new pass on sale", { exact: true }).click();
+  await expect(shop.getByLabel("Visits you are paid for on the day of the sale")).toBeVisible(); // a new shop starts at this form
   await shop.getByLabel("Visits you are paid for on the day of the sale").fill("9");
   await shop.getByRole("button", { name: "Put it on sale" }).click();
   await expect(shop.locator(".sale")).toHaveCount(0); // 9 of 10 up front is refused in the form
@@ -20,6 +20,7 @@ test("a shop and two members, each with a passkey on their own device", async ({
   await shot(shop, "shop-new-pass");
   await shop.getByRole("button", { name: "Put it on sale" }).click();
   const link = await shop.locator(".sale .copy a").getAttribute("href");
+  await expect(shop.getByText("On sale. Show members the code")).toBeVisible();
 
   const ann = await person(browser, { width: 390, height: 844 });
   await ann.goto(link!);
@@ -35,6 +36,7 @@ test("a shop and two members, each with a passkey on their own device", async ({
   await expect(ann.getByRole("button", { name: "Check in for visit 2" })).toBeVisible();
   expect(await overflow(ann)).toBe(0);
   await shot(ann, "passes-390");
+  await expect(shop.locator(".purseline")).toContainText("$30"); // the day-one share shows up without a reload
   await expect(shop.locator(".desk .fresh")).toContainText(/Pass \d+/); // the desk hears about it from the contract's event
   await shot(shop, "shop-desk");
 
@@ -57,6 +59,16 @@ test("a shop and two members, each with a passkey on their own device", async ({
   await bea.getByRole("button", { name: "Add 500 practice dollars" }).click();
   await expect(bea.getByText("already took its 500 for today")).toBeVisible();
 
+  await shop.getByRole("button", { name: "Stop selling" }).click();
+  await shop.getByRole("dialog").getByRole("button", { name: "Stop selling" }).click();
+  await expect(shop.locator(".sale")).toHaveCount(0);
+  await bea.goto(link!);
+  await expect(bea.getByText("The shop has stopped selling this pass")).toBeVisible();
+  await expect(bea.getByRole("button", { name: /^Buy/ })).toHaveCount(0);
+  await shot(bea, "offer-stopped");
+  await bea.goto("/#/passes");
+  await expect(bea.getByRole("button", { name: "Check in for visit 2" })).toBeVisible(); // the one she holds still works
+
   await shop.getByRole("button", { name: "Close for good" }).click();
   await shop.getByRole("dialog").getByRole("button", { name: "Close the shop" }).click();
   await expect(shop.getByText("Closed for good")).toBeVisible();
@@ -71,5 +83,6 @@ test("a shop and two members, each with a passkey on their own device", async ({
 
   await bea.reload();
   await expect(bea.locator(".purseline")).toContainText("$490"); // 500 - 80 + 70
+  await expect(bea.locator(".returned")).toContainText("$70 came back"); // and a record of where it came from
   await shot(bea, "bea-end");
 });

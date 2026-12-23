@@ -1,8 +1,9 @@
 import { passCard } from "../card";
 import { dollars, parseDollars } from "../chain/money";
-import { readPassesOf, type PassView } from "../chain/read";
+import { readPassesOf, readRefunds, type PassView } from "../chain/read";
 import type { Wallet } from "../chain/wallets";
 import { confirm, during, h, notice, uid, type Screen } from "../dom";
+import { PRACTICE_OFFER } from "../chain/config";
 import { appLink, txLink } from "../links";
 import { purse, withAccount } from "./account";
 
@@ -14,14 +15,17 @@ export function passes(): Screen {
 
   function signedIn(wallet: Wallet) {
     const list = h("div", { class: "stackwide" }, h("p", { class: "quiet" }, "Reading your passes from Stellar."));
+    const returned = h("div", { class: "returned" });
     const load = async () => {
       try {
-        const mine = await readPassesOf(wallet.address);
+        const [mine, back] = await Promise.all([readPassesOf(wallet.address), readRefunds(wallet.address).catch(() => [])]);
+        returned.replaceChildren(...back.map((r) => h("p", {}, h("strong", {}, `${dollars(r.amount)} came back`), ` from pass ${r.passId}. `, txLink(r.hash))));
         list.replaceChildren(...(mine.length
           ? mine.reverse().map((p) => onePass(wallet, p, load))
-          : [h("p", { class: "empty" },
-              "You have no passes yet. Open the link or scan the code your shop gives you. To see how a pass works first, ",
-              h("a", { href: "#/try" }, "play both sides"), ".")]));
+          : [h("div", { class: "empty stack" },
+              h("p", {}, "You have no passes yet. Open the link or scan the code your shop gives you."),
+              h("p", {}, "No shop yet? Try one with practice dollars."),
+              h("a", { class: "button primary", href: `#/offer/${PRACTICE_OFFER}` }, "Buy a practice pass"))]));
       } catch (cause) {
         list.replaceChildren(
           h("p", { class: "notice", "data-kind": "fail" }, (cause as Error).message),
@@ -29,7 +33,7 @@ export function passes(): Screen {
       }
     };
     void load();
-    return h("div", { class: "stackwide" }, purse(wallet, render), list);
+    return h("div", { class: "stackwide" }, purse(wallet, render), returned, list);
   }
 
   return { title: "My passes", el: h("div", {}, h("h1", {}, "My passes"), body) };

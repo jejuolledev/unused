@@ -34,6 +34,10 @@ export interface Shop {
  * Struct: Offer
  */
 export interface Offer {
+  /**
+   * False once the shop has withdrawn it. Passes already sold keep their terms.
+   */
+  on_sale: boolean;
   shop: string;
   terms: Terms;
 }
@@ -104,7 +108,11 @@ export const Error = {
    * The price or the number of used visits is not what the buyer saw.
    */
   17 : { message: "PassChanged" },
-  18 : { message: "AlreadyYours" }
+  18 : { message: "AlreadyYours" },
+  /**
+   * The shop took this pass off sale.
+   */
+  19 : { message: "OfferStopped" }
 }
 
 /**
@@ -203,5 +211,16 @@ export interface AskingPriceSetEvent {
     price?: bigint | null;
   };
 }
-    export type ContractEvent = ShopShutEvent | CheckedInEvent | OfferAddedEvent | PassBoughtEvent | PassResoldEvent | ShopOpenedEvent | MoneyReturnedEvent | AskingPriceSetEvent;
+
+/**
+ * Event: OfferWithdrawn
+ */
+export interface OfferWithdrawnEvent {
+  name: "OfferWithdrawn";
+  data: {
+    shop: string;
+    offer_id?: bigint;
+  };
+}
+    export type ContractEvent = ShopShutEvent | CheckedInEvent | OfferAddedEvent | PassBoughtEvent | PassResoldEvent | ShopOpenedEvent | MoneyReturnedEvent | AskingPriceSetEvent | OfferWithdrawnEvent;
     
