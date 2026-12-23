@@ -1,6 +1,7 @@
 import { passCard } from "../card";
 import { dollars } from "../chain/money";
 import { readDollars, readOffer, readOffersOf, readPass, readPassesOf, type PassView } from "../chain/read";
+import { Refusal } from "../chain/problems";
 import { takeDollars, ThrowawayWallet } from "../chain/wallets";
 import { confirm, during, every, h, notice, type Screen } from "../dom";
 import { txLink } from "../links";
@@ -60,8 +61,21 @@ function story(): Screen {
       readDollars(cast.studio.address),
       readDollars(cast.member.address),
     ]);
-    if (pass) pass = await readPass(pass.id);
+    // Look for the pass even when no purchase was reported, in case the news got lost.
+    pass = pass ? await readPass(pass.id) : (await readPassesOf(cast.member.address))[0] ?? null;
     draw();
+  }
+
+  /** The step is on the network already, so failing to read it back must not look like the step failed. */
+  async function catchUp() {
+    for (let left = 5; left > 0; left--) {
+      try {
+        return await refresh();
+      } catch {
+        await new Promise((next) => setTimeout(next, 2000));
+      }
+    }
+    throw new Error("That went through, but this page can’t reach Stellar to show it. Check your connection and press again.");
   }
 
   async function begin() {
@@ -92,7 +106,7 @@ function story(): Screen {
       intro.hidden = true;
       board.hidden = false;
       again.hidden = false;
-      await refresh();
+      await catchUp();
     });
   }
 
@@ -101,7 +115,12 @@ function story(): Screen {
       board.inert = true; // one step at a time, on both sides
       try {
         await run(cast!);
-        await refresh();
+        await catchUp();
+      } catch (cause) {
+        await refresh().catch(() => undefined); // it may have worked after all, so show what is true now
+        throw cause instanceof Refusal && cause.code === "Unsure"
+          ? new Error("Stellar hasn’t confirmed this yet. Wait a few seconds, then press again.")
+          : cause;
       } finally {
         board.inert = false;
       }
@@ -117,6 +136,8 @@ function story(): Screen {
   }
 
   const buy = () => button("Buy the pass for $100", "Sending $100 to the contract.", async (c) => {
+    await refresh();
+    if (pass) return; // an earlier press went through
     // The pass goes silent after a minute, and people read. A real shop would press this itself.
     const { shop } = await readOffer(c.offerId);
     if (Date.now() / 1000 > Number(shop.last_seen) + SPEAK_AFTER) {
@@ -125,8 +146,6 @@ function story(): Screen {
     }
     const hash = await c.member.send(({ unused }) =>
       unused.buy({ member: c.member.address, offer_id: c.offerId }));
-    const [bought] = await readPassesOf(c.member.address);
-    pass = bought;
     record("You paid $100. The contract holds all of it", hash);
   }, true);
 
@@ -139,7 +158,7 @@ function story(): Screen {
   }, true);
 
   const quit = (p: PassView) => button(`Stop and take back ${dollars(p.unusedMoney)}`, "Taking your money back.", async (c) => {
-    const back = p.unusedMoney;
+    const back = (await readPass(p.id)).unusedMoney;
     const hash = await c.member.send(({ unused }) => unused.quit({ pass_id: p.id }));
     record(`You stopped. ${dollars(back)} came back`, hash, "good");
   });
@@ -154,7 +173,7 @@ function story(): Screen {
   });
 
   const sendHome = (p: PassView) => button("Return the money, as a stranger", "A third account is returning the money.", async (c) => {
-    const back = p.unusedMoney;
+    const back = (await readPass(p.id)).unusedMoney;
     const hash = await c.stranger.send(({ unused }) => unused.send_home({ pass_id: p.id }));
     record(`A stranger returned the money. ${dollars(back)} went to the member`, hash, "good");
   }, true);

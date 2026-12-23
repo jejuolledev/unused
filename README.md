@@ -91,8 +91,8 @@ The money has to sit where neither the studio nor I can touch it, and a class co
 
 ```sh
 cargo test          # 25 contract tests, one of them runs random sequences and checks the books
-npm test            # 20 unit tests
-npm run test:e2e    # 3 browser tests against live testnet, passkeys included
+npm test            # 23 unit tests
+npm run test:e2e    # 7 browser tests against live testnet, passkeys and dropped connections included
 ```
 
 The browser tests need `npx playwright install chromium` once.

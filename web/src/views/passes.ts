@@ -1,5 +1,5 @@
 import { passCard } from "../card";
-import { dollars, parseDollars } from "../chain/money";
+import { dollars, parseDollars, price as toPay } from "../chain/money";
 import { readPassesOf, readRefunds, type PassView } from "../chain/read";
 import type { Wallet } from "../chain/wallets";
 import { confirm, during, h, notice, uid, type Screen } from "../dom";
@@ -45,7 +45,7 @@ function onePass(wallet: Wallet, p: PassView, reload: () => Promise<void>): HTML
   const gone = p.shopClosed || Date.now() / 1000 > p.quietAt;
   const over = Date.now() / 1000 > p.expiresAt;
 
-  const checkIn = h("button", { type: "button", class: "primary big", disabled: gone || over, onclick: async () => {
+  const checkIn = h("button", { type: "button", class: "primary big", disabled: p.shopClosed || over, onclick: async () => {
     const paid = next > p.paidAtSale ? `${dollars(p.perVisit)} goes to ${p.shopName}.` : `${p.shopName} was already paid for this one.`;
     if (!(await confirm(`Use visit ${next} of ${p.visits}?`, paid, "Check in"))) return;
     const hash = await during(checkIn, say, "Checking you in.", () =>
@@ -68,11 +68,11 @@ function onePass(wallet: Wallet, p: PassView, reload: () => Promise<void>): HTML
     h("div", { class: "stack" },
       gone && h("p", {}, p.shopClosed
         ? `${p.shopName} has closed. You can take your money back now.`
-        : `Nobody has heard from ${p.shopName} lately. You can take your money back now.`),
+        : `Nobody has heard from ${p.shopName} lately. You can take your money back now. If the shop is open, you can still check in.`),
       over && h("p", {}, "This pass has run out. The visits are gone but the money is still yours."),
       checkIn, quit,
       // Selling only beats stopping while the shop holds money for visits not taken yet.
-      !gone && !over && (p.used < p.paidAtSale || p.askingPrice !== null) && resale(wallet, p, reload),
+      !p.shopClosed && Date.now() / 1000 <= p.shopQuietAt && !over && (p.used < p.paidAtSale || p.askingPrice !== null) && resale(wallet, p, reload),
       say.el));
 }
 
@@ -85,7 +85,7 @@ function resale(wallet: Wallet, p: PassView, reload: () => Promise<void>): HTMLE
         wallet.send(({ unused }) => unused.set_asking_price({ pass_id: p.id, price: null })))) await reload();
     } }, "Stop selling");
     return h("div", { class: "panel" },
-      h("p", {}, `For sale at ${dollars(p.askingPrice)}. Send this link to the buyer:`),
+      h("p", {}, `For sale at ${toPay(p.askingPrice)}. Send this link to the buyer:`),
       h("p", { class: "copy" }, h("a", { href: link }, link)), stop, say.el);
   }
   const id = uid("price");

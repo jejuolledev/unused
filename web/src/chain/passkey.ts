@@ -1,7 +1,7 @@
 import { IndexedDBStorage, SmartAccountKit } from "smart-account-kit";
 import { NETWORK, PASSKEY } from "./config";
-import { readable } from "./problems";
-import { clients, fundedKey, refuseEarly, settle, type Wallet } from "./wallets";
+import { readable, Refusal } from "./problems";
+import { clients, fundedKey, refuseEarly, settle, watchSends, type Wallet } from "./wallets";
 
 /**
  * This browser's fee payer: a testnet key that opens the smart account and pays
@@ -25,25 +25,28 @@ export const savedName = () => localStorage.getItem(NAME_KEY) ?? "";
 /** Whether an account was made in this browser before. */
 export const hasAccountHere = () => localStorage.getItem(NAME_KEY) !== null;
 
-let loading: Promise<SmartAccountKit> | null = null;
+interface Kit {
+  account: SmartAccountKit;
+  deliver: ReturnType<typeof watchSends>;
+}
 
-function kit(): Promise<SmartAccountKit> {
-  loading ??= feeSecret().then((deployerSecret) => new SmartAccountKit({
+let loading: Promise<Kit> | null = null;
+
+function kit(): Promise<Kit> {
+  loading ??= feeSecret().then((deployerSecret) => {
+    const account = new SmartAccountKit({
     rpcUrl: NETWORK.rpcUrl,
     networkPassphrase: NETWORK.passphrase,
     accountWasmHash: PASSKEY.accountWasmHash,
     webauthnVerifierAddress: PASSKEY.verifier,
     deployerSecret,
     storage: new IndexedDBStorage(),
-  }));
+    });
+    return { account, deliver: watchSends(account.rpc) };
+  });
   loading.catch(() => { loading = null; });
   return loading;
 }
-
-const settleOr = async ({ hash, error }: { hash?: string; error?: unknown }): Promise<string> => {
-  if (!hash) throw error;
-  return settle(hash);
-};
 
 const reader = clients();
 
@@ -54,10 +57,11 @@ function wallet(address: string): Wallet {
       try {
         const tx = await build(reader);
         refuseEarly(tx);
-        const sent = await (await kit()).signAndSubmit(tx);
-        // The kit gives up after ten looks. The transaction may still go through, so keep looking.
-        if (!sent.success) return await settleOr(sent);
-        return sent.hash;
+        const { account, deliver } = await kit();
+        return await deliver(async () => {
+          const sent = await account.signAndSubmit(tx);
+          if (!sent.success) throw sent.error;
+        });
       } catch (cause) {
         throw readable(cause);
       }
@@ -72,7 +76,7 @@ function wallet(address: string): Wallet {
 export async function rememberedWallet(): Promise<Wallet | null> {
   if (!hasAccountHere()) return null;
   try {
-    const found = await (await kit()).connectWallet();
+    const found = await (await kit()).account.connectWallet();
     return found ? wallet(found.contractId) : null;
   } catch (cause) {
     throw readable(cause);
@@ -82,10 +86,18 @@ export async function rememberedWallet(): Promise<Wallet | null> {
 /** A new account on Stellar whose only key is this device's passkey. */
 export async function createWallet(name: string): Promise<Wallet> {
   try {
-    const made = await (await kit()).createWallet("Unused", name, { autoSubmit: true });
-    if (made.submitResult && !made.submitResult.success) await settleOr(made.submitResult);
+    const { account } = await kit();
+    const { contractId, submitResult } = await account.createWallet("Unused", name, { autoSubmit: true });
+    if (submitResult && !submitResult.success) {
+      if (!submitResult.hash) throw submitResult.error;
+      await settle(submitResult.hash).catch((cause) => {
+        // The account may exist by the time they come back, so leave them the way to sign in.
+        if (cause instanceof Refusal && cause.code === "Unsure") localStorage.setItem(NAME_KEY, name);
+        throw cause;
+      });
+    }
     localStorage.setItem(NAME_KEY, name);
-    return wallet(made.contractId);
+    return wallet(contractId);
   } catch (cause) {
     throw readable(cause);
   }
@@ -94,7 +106,7 @@ export async function createWallet(name: string): Promise<Wallet> {
 /** Sign back in with the passkey made in this browser. */
 export async function openWallet(): Promise<Wallet> {
   try {
-    const found = await (await kit()).connectWallet({ prompt: true });
+    const found = await (await kit()).account.connectWallet({ prompt: true });
     if (!found) throw new Error("No account was found for that passkey.");
     return wallet(found.contractId);
   } catch (cause) {
@@ -102,4 +114,4 @@ export async function openWallet(): Promise<Wallet> {
   }
 }
 
-export const forgetWallet = () => kit().then((k) => k.disconnect());
+export const forgetWallet = () => kit().then((k) => k.account.disconnect());

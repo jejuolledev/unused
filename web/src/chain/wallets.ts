@@ -42,15 +42,51 @@ export function refuseEarly(tx: AssembledTransaction<unknown>): void {
 
 /**
  * Wait until the network has decided. A hash only means the transaction was
- * sent: it can still fail, or take longer than we waited.
+ * sent: it can still fail, or take longer than we waited. A lost connection
+ * is not an answer either, so keep looking.
  */
-export async function settle(hash: string, attempts = 60): Promise<string> {
-  // Already sent, so losing the connection here is not a reason to say "try again".
-  const { status } = await server.pollTransaction(hash, { attempts }).catch(() => ({ status: "NOT_FOUND" }));
-  if (status === "FAILED") throw refusal("Rejected");
-  if (status !== "SUCCESS") throw refusal("Unsure");
-  return hash;
+export async function settle(hash: string, attempts = 60, pause = 1000): Promise<string> {
+  for (let left = attempts; left > 0; left--) {
+    const status = await server.getTransaction(hash).then((found) => found.status, () => "NOT_FOUND");
+    if (status === "SUCCESS") return hash;
+    if (status === "FAILED") throw refusal("Rejected");
+    await new Promise((next) => setTimeout(next, pause));
+  }
+  throw refusal("Unsure");
 }
+
+/**
+ * Note each transaction's hash before it leaves. Once one may have reached the
+ * network, no error may tell the person to try again until the network has
+ * said what happened to it: that is how somebody pays twice.
+ */
+export function watchSends(rpcServer: Pick<rpc.Server, "sendTransaction">) {
+  let sent: { hash: string; refused: boolean } | null = null;
+  const send = rpcServer.sendTransaction.bind(rpcServer);
+  rpcServer.sendTransaction = async (tx) => {
+    const mine = { hash: hex(tx.hash()), refused: false };
+    sent = mine;
+    const answer = await send(tx);
+    mine.refused = answer.status === "ERROR" || answer.status === "TRY_AGAIN_LATER";
+    return answer;
+  };
+  /** Run something that sends one transaction. Resolves to its hash once it is in a ledger. */
+  return async (run: () => Promise<unknown>): Promise<string> => {
+    sent = null;
+    let cause: unknown;
+    try {
+      await run();
+    } catch (thrown) {
+      cause = thrown;
+    }
+    if (!sent) throw cause ?? new Error("Nothing was sent.");
+    const { hash, refused } = sent as { hash: string; refused: boolean };
+    if (refused) throw refusal("NotTaken");
+    return settle(hash);
+  };
+}
+
+const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
 /** A new testnet key with test XLM in it, enough to pay network fees. */
 export async function fundedKey(): Promise<Keypair> {
@@ -86,6 +122,8 @@ export class ThrowawayWallet implements Wallet {
   readonly address: string;
   readonly #key: Keypair;
   readonly #clients: Clients;
+  readonly #rpc = new rpc.Server(NETWORK.rpcUrl);
+  readonly #deliver = watchSends(this.#rpc);
   #queue: Promise<unknown> = Promise.resolve();
 
   private constructor(key: Keypair) {
@@ -108,11 +146,7 @@ export class ThrowawayWallet implements Wallet {
         const tx = await build(this.#clients);
         refuseEarly(tx);
         await tx.sign();
-        const { hash, status } = await server.sendTransaction(tx.signed!);
-        if (status === "ERROR" || status === "TRY_AGAIN_LATER") {
-          throw new Error("The network would not take the transaction.");
-        }
-        return await settle(hash);
+        return await this.#deliver(() => this.#rpc.sendTransaction(tx.signed!));
       } catch (cause) {
         throw readable(cause);
       }

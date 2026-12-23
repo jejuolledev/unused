@@ -48,7 +48,7 @@ There is no admin, upgrade or pause function in either contract.
 - **A shop on holiday can lose its passes.** If it forgets to press "We are still open", anyone can return its members' money. The members get what was held. They lose the visits already paid for at the sale, up to 30% of the pass.
 - **Network time decides.** Silence and expiry use the ledger clock.
 - **Lists are capped.** A shop has at most 20 offers and a person at most 32 active passes, so no list grows without bound.
-- **Old entries can be archived.** Stellar archives entries that nobody touches for a long time. They can be restored for a fee and are not lost.
+- **Old entries can be archived.** Stellar archives entries that nobody touches for a long time. They can be restored for a fee and are not lost. The web app has no button for that yet.
 - **The token is trusted.** The contract accepts one token, fixed at deployment. A token that takes a cut of each transfer would break the books.
 - **Money sent straight to the contract stays there.** Only `buy` records whose money it is, so a plain transfer to the contract's address can't be taken out.
 - **A real stablecoin can refuse a payout.** If the member's account has no trustline or is frozen by the issuer, the return fails until that is fixed.

@@ -22,7 +22,8 @@ const PLAIN: Record<string, string> = {
   AlreadyYours: "You already own this pass.",
   OfferStopped: "The shop has stopped selling this pass. Passes already sold still work.",
   Rejected: "Stellar rejected this, so nothing changed. Reload the page to see where things stand.",
-  Unsure: "Stellar hasn’t confirmed this yet, but it may still go through. Look at your passes before you try again, so you don’t pay twice.",
+  NotTaken: "Stellar didn’t take this transaction, so nothing changed. Wait a few seconds and try again.",
+  Unsure: "Stellar hasn’t confirmed this yet, but it may still go through. Wait a minute, then reload the page to see whether it did, so it doesn’t happen twice.",
 };
 
 /** A refusal the contract explained, as opposed to a network fault. */

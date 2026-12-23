@@ -29,6 +29,8 @@ export interface PassView {
   status: Status;
   expiresAt: number;
   /** From this moment anyone may return the money. */
+  /** When resale stops. The contract looks only at the shop here, not at when the owner got the pass. */
+  shopQuietAt: number;
   quietAt: number;
   shopClosed: boolean;
 }
@@ -93,6 +95,7 @@ export function describePass(id: bigint, pass: Pass, offer: Offer, shop: Shop): 
     askingPrice: pass.asking_price ?? null,
     status,
     expiresAt: Number(pass.expires_at),
+    shopQuietAt: Number(shop.last_seen) + Number(offer.terms.quiet_secs),
     quietAt: Math.max(Number(shop.last_seen), Number(pass.owned_since)) + Number(offer.terms.quiet_secs),
     shopClosed: shop.closed,
   };

@@ -1,6 +1,6 @@
 import { renderSVG } from "uqr";
 import { passCard } from "../card";
-import { dollars, parseDollars } from "../chain/money";
+import { dollars, parseDollars, price as toPay } from "../chain/money";
 import { heldFor, readOffersOf, readShop, readSold, readVisits, type OfferView, type PassView, type Visit } from "../chain/read";
 import type { Wallet } from "../chain/wallets";
 import type { Shop, Terms } from "../generated/unused/types";
@@ -67,6 +67,13 @@ export function shop(): Screen {
 
     const saleSection = h("section", {}, h("h3", {}, "On sale"), say.el, offers, adding);
     let fresh = true;
+    let listedIds = "";
+    const cards = new Map<bigint, HTMLElement>();
+    const newCard = (o: OfferView) => {
+      const card = onSale(wallet, o, load);
+      cards.set(o.id, card);
+      return card;
+    };
 
     async function load() {
       const latest = await readShop(wallet.address);
@@ -82,7 +89,12 @@ export function shop(): Screen {
         saleSection.parentElement?.querySelector(".shophead")?.after(saleSection);
       }
       fresh = false;
-      offers.replaceChildren(...listed.reverse().map((o) => onSale(wallet, o, load)));
+      // Redraw only when the list changes, or a poll would wipe what a card is saying.
+      const ids = listed.map((o) => o.id).join();
+      if (ids !== listedIds) {
+        listedIds = ids;
+        offers.replaceChildren(...listed.reverse().map((o) => cards.get(o.id) ?? newCard(o)));
+      }
       dispatchEvent(new Event("money"));
       visits.replaceChildren(desk(recent));
       sold.replaceChildren(members(passes));
@@ -155,7 +167,7 @@ function onSale(wallet: Wallet, o: OfferView, reload: () => Promise<void>): HTML
   return h("article", { class: "panel sale" }, code,
     h("div", {},
       h("h4", {}, o.offer.terms.title),
-      h("p", {}, `${dollars(o.price)} for ${o.offer.terms.visits} visits`),
+      h("p", {}, `${toPay(o.price)} for ${o.offer.terms.visits} visits`),
       h("p", { class: "copy" }, h("a", { href: link }, link)),
       stop, say.el));
 }

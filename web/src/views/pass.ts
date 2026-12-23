@@ -30,9 +30,10 @@ export function pass(id: bigint): Screen {
       : now > p.quietAt ? `${p.shopName} has gone silent.` : null;
     if (p.status !== "active") return h("p", {}, "This pass is finished.");
     if (why) return h("div", { class: "stack" }, h("p", {}, `${why} ${dollars(p.unusedMoney)} belongs to the member, ${short(p.owner)}. You can return it to them. You need no account and it costs you nothing.`), rescue(p));
+    if (p.askingPrice !== null && now > p.shopQuietAt) return h("p", {}, `This pass is for sale, but nobody has heard from ${p.shopName} lately, so the contract won’t let anyone buy it until the shop shows it is open.`);
     if (p.askingPrice !== null) return forSale(p, p.askingPrice);
     return h("div", {},
-      h("p", {}, `It belongs to ${short(p.owner)} and is not for sale. The shop is active.`),
+      h("p", {}, `It belongs to ${short(p.owner)} and is not for sale.`),
       h("p", { class: "quiet" }, `If nobody checks in at ${p.shopName} and the shop doesn’t say it is open, anyone can return the money from this page after ${new Date(Math.min(p.quietAt, p.expiresAt) * 1000).toLocaleString()}.`));
   }
 
