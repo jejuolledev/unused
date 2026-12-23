@@ -19,7 +19,6 @@ export function passes(): Screen {
     const known = new Map<string, HTMLElement>();
     /** Say what came back as soon as the network has it, whether or not the rest can be read. */
     const cameBack: CameBack = (amount, passId, hash) => {
-      if (known.has(hash)) return;
       known.set(hash, h("p", {}, h("strong", {}, `${dollars(amount)} came back`), ` from pass ${passId}. `, txLink(hash)));
       returned.replaceChildren(...[...known.values()].reverse());
     };

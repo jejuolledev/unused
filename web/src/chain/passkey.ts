@@ -97,9 +97,9 @@ interface Opening { contractId: string; credentialId: string; hash: string; unti
  * See an account through to the network and sign in to it. Works after a lost
  * answer or a reload too, so nobody has to make a second account.
  */
-async function finishOpening(): Promise<void> {
+async function finishOpening(): Promise<string | null> {
   const saved = localStorage.getItem(OPENING_KEY);
-  if (!saved) return;
+  if (!saved) return null;
   const { contractId, credentialId, hash, until, nameBefore } = JSON.parse(saved) as Opening;
   try {
     await settle(hash, until);
@@ -117,7 +117,7 @@ async function finishOpening(): Promise<void> {
     await storage.saveSession({ contractId, credentialId, connectedAt: now, expiresAt: now + SIGNED_IN_MS });
     if (await (await kit()).account.connectWallet().catch(() => null)) {
       localStorage.removeItem(OPENING_KEY);
-      return;
+      return contractId;
     }
     await new Promise((next) => setTimeout(next, 1500));
   }
@@ -134,6 +134,15 @@ function forget(nameBefore: string | null) {
 /** A new account on Stellar whose only key is this device's passkey. */
 export async function createWallet(name: string): Promise<Wallet> {
   try {
+    // An earlier try may have opened one already. Only make another if it is certain that it didn't.
+    const earlier = await finishOpening().catch((cause) => {
+      if (localStorage.getItem(OPENING_KEY)) throw cause;
+      return null;
+    });
+    if (earlier) {
+      localStorage.setItem(NAME_KEY, name);
+      return wallet(earlier);
+    }
     const { account, deliver } = await kit();
     const { contractId, credentialId, signedTransaction } = await account.createWallet("Unused", name);
     const tx = TransactionBuilder.fromXdr(signedTransaction!, NETWORK.passphrase);

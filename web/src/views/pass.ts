@@ -73,7 +73,7 @@ export function pass(id: bigint): Screen {
           await withEnough(wallet, price);
           return wallet.send(({ unused }) =>
             unused.buy_from_member({ buyer: wallet.address, pass_id: p.id, price, used: p.used }));
-        }, (code) => { if (code && code !== "Unsure" && code !== "PasskeyCancelled") moved = true; });
+        }, (code) => { moved = ["NotForSale", "PassChanged", "AlreadyYours", "PassFinished"].includes(code ?? ""); });
         if (moved) await load(); // it may already be theirs
         if (hash && buy.isConnected) location.hash = "#/passes";
       } }, `Buy ${count(left, "visit")} for ${toPay(price)}`);

@@ -1,3 +1,4 @@
+import { refusal } from "../chain/problems";
 import { passCard } from "../card";
 import { dollars, price as toPay } from "../chain/money";
 import { heldFor, readDollars, readOffer, readPassesOf, type OfferView } from "../chain/read";
@@ -54,6 +55,8 @@ function sale(o: OfferView): HTMLElement {
     const buy = h("button", { type: "button", class: again ? "" : "primary big", onclick: async () => {
       let changed = false;
       const hash = await during(buy, say, "Paying. Confirm with your fingerprint or face when asked.", async () => {
+        // Say so before asking for more dollars, if an earlier purchase went through.
+        if ((await readPassesOf(wallet.address)).length !== mine.length) throw refusal("PassesChanged");
         await withEnough(wallet, o.price);
         return wallet.send(({ unused }) => unused.buy({ member: wallet.address, offer_id: o.id, holding: mine.length }));
       }, (code) => { changed = code === "PassesChanged"; });
