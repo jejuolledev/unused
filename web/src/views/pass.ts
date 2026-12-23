@@ -7,7 +7,7 @@ import { short, txLink } from "../links";
 import { withAccount } from "./account";
 import { withEnough } from "./offer";
 
-/** Anyone can look at a pass, buy one that is for sale, or send stranded money home. */
+/** Anyone can look at a pass, buy one that is for sale, or return stranded money. */
 export function pass(id: bigint): Screen {
   const body = h("div", {}, h("p", { class: "quiet" }, "Reading this pass from Stellar."));
   const result = h("div", {});
@@ -17,7 +17,7 @@ export function pass(id: bigint): Screen {
       const p = await readPass(id);
       body.replaceChildren(h("div", { class: "offer" }, h("div", {}, h("h1", {}, `Pass ${id}`), detail(p), result), passCard({ ...p, seenByOthers: true })));
     } catch (cause) {
-      body.replaceChildren(h("h1", {}, "This pass can’t be shown"), h("p", {}, (cause as Error).message));
+      body.replaceChildren(h("h1", {}, "This pass can’t be shown"), h("p", {}, (cause as Error).message), h("p", {}, h("a", { href: "#/" }, "Go to the start")));
     }
   }
   void load();
@@ -28,17 +28,17 @@ export function pass(id: bigint): Screen {
       : now > p.expiresAt ? "This pass has run out."
       : now > p.quietAt ? `${p.shopName} has gone silent.` : null;
     if (p.status !== "active") return h("p", {}, "This pass is finished.");
-    if (why) return h("div", { class: "stack" }, h("p", {}, `${why} ${dollars(p.unusedMoney)} belongs to the member, ${short(p.owner)}. You can send it to them. You need no account and it costs you nothing.`), rescue(p));
+    if (why) return h("div", { class: "stack" }, h("p", {}, `${why} ${dollars(p.unusedMoney)} belongs to the member, ${short(p.owner)}. You can return it to them. You need no account and it costs you nothing.`), rescue(p));
     if (p.askingPrice !== null) return forSale(p, p.askingPrice);
     return h("div", {},
       h("p", {}, `It belongs to ${short(p.owner)} and is not for sale. The shop is active.`),
-      h("p", { class: "quiet" }, `If nobody checks in at ${p.shopName} before ${new Date(p.quietAt * 1000).toLocaleString()}, anyone can send the money home from this page.`));
+      h("p", { class: "quiet" }, `If nobody checks in at ${p.shopName} before ${new Date(p.quietAt * 1000).toLocaleString()}, anyone can return the money from this page.`));
   }
 
   function rescue(p: PassView) {
     const say = notice();
     const send = h("button", { type: "button", class: "primary big", onclick: async () => {
-      const hash = await during(send, say, "Sending the money home. About 15 seconds.", async () => {
+      const hash = await during(send, say, "Returning the money. About 15 seconds.", async () => {
         const stranger = await ThrowawayWallet.create();
         return stranger.send(({ unused }) => unused.send_home({ pass_id: p.id }));
       });
@@ -47,7 +47,7 @@ export function pass(id: bigint): Screen {
           `${dollars(p.unusedMoney)} is back with the member. `, txLink(hash)));
         await load();
       }
-    } }, `Send ${dollars(p.unusedMoney)} home`);
+    } }, `Return ${dollars(p.unusedMoney)} to the member`);
     return h("div", {}, send, say.el);
   }
 
@@ -75,10 +75,9 @@ export function pass(id: bigint): Screen {
       h("dl", { class: "terms" },
         h("div", {}, h("dt", {}, "Visits left"), h("dd", {}, `${left} of ${p.visits}`)),
         h("div", {}, h("dt", {}, "Price"), h("dd", {}, dollars(price))),
-        h("div", {}, h("dt", {}, "Held in the contract for them"), h("dd", {}, dollars(p.unusedMoney))),
+        h("div", {}, h("dt", {}, "You get back if you stop later"), h("dd", {}, dollars(p.unusedMoney))),
         h("div", {}, h("dt", {}, "Use them before"), h("dd", {}, new Date(p.expiresAt * 1000).toLocaleDateString()))),
-      p.unusedMoney < price && h("p", { class: "notice", "data-kind": "fail" },
-        `The price is higher than the ${dollars(p.unusedMoney)} you would get back if you stopped.`),
+      price > p.unusedMoney && h("p", {}, `At the desk these visits cost ${dollars(p.perVisit * BigInt(left))}. The shop was paid for some of them already, so that part can’t come back as money.`),
       act);
   }
 

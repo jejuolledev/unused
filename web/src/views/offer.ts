@@ -8,7 +8,9 @@ import { withAccount } from "./account";
 
 export const days = (seconds: bigint | number) => {
   const n = Math.round(Number(seconds) / 86_400);
-  return n < 1 ? `${Math.round(Number(seconds) / 60)} minutes` : n === 1 ? "1 day" : `${n} days`;
+  if (n >= 1) return n === 1 ? "1 day" : `${n} days`;
+  const m = Math.round(Number(seconds) / 60);
+  return m === 1 ? "1 minute" : `${m} minutes`;
 };
 
 const DAILY = 500_0000000n;
@@ -27,7 +29,7 @@ export function offer(id: bigint): Screen {
   const body = h("div", {}, h("p", { class: "quiet" }, "Reading this pass from Stellar."));
   readOffer(id).then(
     (o) => body.replaceChildren(sale(o)),
-    (cause) => body.replaceChildren(h("h1", {}, "This pass can’t be shown"), h("p", {}, cause.message)));
+    (cause) => body.replaceChildren(h("h1", {}, "This pass can’t be shown"), h("p", {}, cause.message), h("p", {}, h("a", { href: "#/" }, "Go to the start"))));
   return { title: "Buy a pass", el: body };
 }
 
@@ -38,7 +40,7 @@ function sale(o: OfferView): HTMLElement {
   const now = terms.per_visit * BigInt(terms.paid_at_sale);
 
   function buyButton(wallet: Wallet) {
-    const buy = h("button", { type: "button", class: "primary big", disabled: o.shop.closed, onclick: async () => {
+    const buy = h("button", { type: "button", class: "primary big", onclick: async () => {
       const hash = await during(buy, say, "Paying. Approve the passkey when it asks.", async () => {
         await withEnough(wallet, o.price);
         return wallet.send(({ unused }) => unused.buy({ member: wallet.address, offer_id: o.id }));
@@ -47,7 +49,14 @@ function sale(o: OfferView): HTMLElement {
     } }, `Buy for ${dollars(o.price)}`);
     act.replaceChildren(buy, say.el);
   }
-  void withAccount(act, "Make an account to hold the pass", buyButton);
+  const silent = Date.now() / 1000 >= o.quietAt;
+  if (o.shop.closed || silent) {
+    act.append(h("p", { class: "notice", "data-kind": "fail" }, o.shop.closed
+      ? "This shop has closed, so the pass is no longer for sale."
+      : `Nobody has heard from ${o.shop.name} lately, so the contract won’t sell this pass. If you are at the shop, ask them to press “We are still open”.`));
+  } else {
+    void withAccount(act, "Make an account to hold the pass", buyButton);
+  }
 
   return h("div", { class: "offer" },
     h("div", {},
@@ -57,10 +66,9 @@ function sale(o: OfferView): HTMLElement {
         h("div", {}, h("dt", {}, "The shop gets today"), h("dd", {}, dollars(now))),
         h("div", {}, h("dt", {}, "The shop gets when you check in"), h("dd", {}, `${dollars(terms.per_visit)} a visit`)),
         h("div", {}, h("dt", {}, "Use it within"), h("dd", {}, days(terms.valid_secs))),
-        h("div", {}, h("dt", {}, "If the shop goes silent for"), h("dd", {}, `${days(terms.quiet_secs)}, anyone can send your money home`)),
+        h("div", {}, h("dt", {}, "If the shop goes silent for"), h("dd", {}, `${days(terms.quiet_secs)}, anyone can return your money to you`)),
       ),
-      h("p", {}, "You can stop on any day and take back what you haven’t used."),
-      o.shop.closed && h("p", { class: "notice", "data-kind": "fail" }, "This shop has closed, so the pass is no longer for sale."),
+      h("p", {}, `You can stop on any day and take back what the shop hasn’t been paid. Right after you buy, that is ${dollars(heldFor(o.offer, 0))}.`),
       act),
     passCard({
       shopName: o.shop.name, title: terms.title, visits: terms.visits, used: 0,

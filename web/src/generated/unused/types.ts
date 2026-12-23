@@ -7,6 +7,11 @@ export interface Pass {
   asking_price: bigint | null;
   expires_at: bigint;
   offer_id: bigint;
+  /**
+   * When the owner got it. A shop's earlier silence never counts against a
+   * pass somebody has only just paid for.
+   */
+  owned_since: bigint;
   owner: string;
   state: PassState;
   used: number;

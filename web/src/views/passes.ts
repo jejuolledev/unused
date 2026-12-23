@@ -54,7 +54,7 @@ function onePass(wallet: Wallet, p: PassView, reload: () => Promise<void>): HTML
 
   const quit = h("button", { type: "button", onclick: async () => {
     const back = dollars(p.unusedMoney);
-    if (!(await confirm(`Take back ${back}?`, `This ends the pass. ${p.visits - p.used} unused visits go away and ${back} comes to your account.`, `Take back ${back}`, "Keep the pass"))) return;
+    if (!(await confirm(`Take back ${back}?`, `This ends the pass. The ${p.visits - p.used} visits left go away and ${back} comes to your account.${p.used < p.paidAtSale ? ` The shop was already paid for ${p.paidAtSale - p.used} of them, and that part doesn’t come back.` : ""}`, `Take back ${back}`, "Keep the pass"))) return;
     if (await during(quit, say, "Taking your money back.", () =>
       wallet.send(({ unused }) => unused.quit({ pass_id: p.id })))) await reload();
   } }, `Take back ${dollars(p.unusedMoney)}`);
@@ -67,7 +67,8 @@ function onePass(wallet: Wallet, p: PassView, reload: () => Promise<void>): HTML
         : `Nobody has heard from ${p.shopName} lately. You can take your money back now.`),
       over && h("p", {}, "This pass has run out. The visits are gone but the money is still yours."),
       checkIn, quit,
-      !gone && !over && resale(wallet, p, reload),
+      // Selling only beats stopping while the shop holds money for visits not taken yet.
+      !gone && !over && (p.used < p.paidAtSale || p.askingPrice !== null) && resale(wallet, p, reload),
       say.el));
 }
 
@@ -93,10 +94,11 @@ function resale(wallet: Wallet, p: PassView, reload: () => Promise<void>): HTMLE
       event.preventDefault();
       const amount = parseDollars(price.value);
       if (amount === null) return say.fail(new Error("Enter a price above $0."));
+      if (amount <= p.unusedMoney) return say.fail(new Error(`Ask for more than ${dollars(p.unusedMoney)}. You get that much by taking your money back.`));
       if (await during(sell, say, "Putting it up for sale.", () =>
         wallet.send(({ unused }) => unused.set_asking_price({ pass_id: p.id, price: amount })))) await reload();
     } },
-      h("label", { for: id }, `Price in dollars. The contract is holding ${dollars(p.unusedMoney)} for these visits`),
+      h("label", { for: id }, `Price in dollars. These visits cost ${dollars(p.perVisit * BigInt(p.visits - p.used))} at the desk, and you would get ${dollars(p.unusedMoney)} by stopping`),
       price, sell, say.el));
 }
 
@@ -106,7 +108,8 @@ function showAtCounter(p: PassView, visit: number, hash: string): Promise<void> 
   const dialog = h("dialog", { class: "counter", "aria-labelledby": id },
     h("h1", { id }, `Visit ${visit} of ${p.visits}`),
     h("p", {}, `${p.shopName}, ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`),
-    h("p", {}, "Show this at the desk. It is on the shop’s screen too."),
+    h("p", { class: "passno" }, `Pass ${p.id}`),
+    h("p", {}, "Show this at the desk. The shop’s screen lists the same pass number."),
     h("div", { class: "row" },
       h("button", { type: "button", class: "primary", autofocus: true, onclick: () => dialog.close() }, "Done"),
       txLink(hash)));

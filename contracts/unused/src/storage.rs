@@ -81,6 +81,14 @@ pub fn set_offer(e: &Env, id: u64, value: &Offer) {
     put(e, &Key::Offer(id), value);
 }
 
+/// A pass can run for a year, so each sale renews the life of its terms.
+pub fn keep_offer(e: &Env, id: u64) {
+    let ttl = e.storage().max_ttl();
+    e.storage()
+        .persistent()
+        .extend_ttl(&Key::Offer(id), ttl / 2, ttl);
+}
+
 pub fn pass(e: &Env, id: u64) -> Result<Pass, Error> {
     e.storage()
         .persistent()

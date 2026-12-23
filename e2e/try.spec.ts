@@ -21,6 +21,8 @@ test("the sketch on the first page shows what a closed studio costs", async ({ p
 test("play both sides, from the sale to a stranger sending the money home", async ({ page }) => {
   await page.goto("/#/try");
   await page.getByRole("button", { name: "Open the studio" }).click();
+  await expect(page.locator(".board")).toBeVisible();
+  await page.waitForTimeout(65_000); // someone reads for longer than the pass's one-minute limit
   await page.getByRole("button", { name: "Buy the pass for $100" }).click();
   await expect(page.locator(".card .money")).toContainText("$100");
 
@@ -36,7 +38,7 @@ test("play both sides, from the sale to a stranger sending the money home", asyn
   await page.getByRole("button", { name: "Lock up and disappear" }).click();
   await expect(page.locator(".clock")).toBeVisible();
   await shot(page, "try-silent");
-  await page.getByRole("button", { name: "Press it as a passing stranger" }).click({ timeout: 90_000 });
+  await page.getByRole("button", { name: "Return the money, as a stranger" }).click({ timeout: 90_000 });
   await expect(page.locator(".result")).toContainText("The rest came back");
   await expect(page.locator(".member .purse")).toContainText("$490");
   await expect(page.locator(".studio .purse")).toContainText("$10");

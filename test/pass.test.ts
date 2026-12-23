@@ -8,7 +8,7 @@ const offer: Offer = {
 };
 const shop: Shop = { name: "Riverside", closed: false, last_seen: 1000n, offers_made: 1, passes_sold: 1 } as unknown as Shop;
 const pass = (used: number, state = PassState.Active): Pass =>
-  ({ owner: "GMEMBER", offer_id: 1n, used, state, expires_at: 1900n, asking_price: undefined }) as unknown as Pass;
+  ({ owner: "GMEMBER", offer_id: 1n, used, state, expires_at: 1900n, owned_since: 900n, asking_price: undefined }) as unknown as Pass;
 
 test("visits paid for at the sale are not counted as held, whether or not they were taken", () => {
   expect(heldFor(offer, 0)).toBe(800n);
@@ -26,4 +26,6 @@ test("an active pass shows money as unused, a returned one as sent back", () => 
 
 test("the shop counts as silent from its last sign of life plus the pass's own wait", () => {
   expect(describePass(1n, pass(0), offer, shop).quietAt).toBe(1060);
+  const resold = { ...pass(0), owned_since: 1500n } as Pass;
+  expect(describePass(1n, resold, offer, shop).quietAt).toBe(1560); // or from the day this owner got it
 });

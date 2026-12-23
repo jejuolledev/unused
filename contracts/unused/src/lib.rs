@@ -1,8 +1,8 @@
 //! Unused: prepaid passes where the part you have not used stays yours.
 //!
 //! A shop sells a pass for N visits. The money sits in this contract. Each time
-//! the member checks in, the price of one visit goes to the shop. The rest can
-//! only ever go back to the member. There is no admin and no upgrade function.
+//! the member checks in, the price of one visit goes to the shop. Whatever is
+//! still here can only ever go back to the member. There is no admin and no upgrade function.
 #![no_std]
 
 mod errors;
@@ -94,7 +94,8 @@ impl Unused {
         Ok(())
     }
 
-    /// Close for good. Every unused visit becomes returnable at once.
+    /// Close for good. All the money still held for its members becomes
+    /// returnable at once.
     pub fn close_shop(e: Env, shop: Address) -> Result<(), Error> {
         shop.require_auth();
         let mut s = store::shop(&e, &shop)?;
@@ -118,7 +119,7 @@ impl Unused {
         if shop.closed {
             return Err(Error::ShopClosed);
         }
-        if is_quiet(&e, &shop, &offer.terms) {
+        if is_quiet(&e, shop.last_seen, &offer.terms) {
             return Err(Error::ShopQuiet);
         }
         let now = e.ledger().timestamp();
@@ -128,12 +129,14 @@ impl Unused {
             offer_id,
             used: 0,
             expires_at: now + offer.terms.valid_secs,
+            owned_since: now,
             state: PassState::Active,
             asking_price: None,
         };
         let held = pass.held(&offer.terms);
         store::add_owner_pass(&e, &member, id)?;
         store::set_pass(&e, id, &pass);
+        store::keep_offer(&e, offer_id);
         store::add_shop_pass(&e, &offer.shop, shop.passes_sold, id);
         shop.passes_sold += 1;
         store::set_shop(&e, &offer.shop, &shop);
@@ -204,15 +207,17 @@ impl Unused {
         give_back(&e, pass_id, pass)
     }
 
-    /// Send the unused money home when the shop has closed, has gone quiet, or
-    /// the pass has run out. Anyone may call this. The money goes to the member
+    /// Return the held money when the shop has closed, has gone quiet, or the
+    /// pass has run out. The quiet time starts no earlier than the day the owner
+    /// got the pass, so nobody can end a pass that was only just sold. Anyone may call this. The money goes to the member
     /// whoever calls it, so a member who lost track still gets paid.
     pub fn send_home(e: Env, pass_id: u64) -> Result<i128, Error> {
         let pass = store::active_pass(&e, pass_id)?;
         let offer = store::offer(&e, pass.offer_id)?;
         let shop = store::shop(&e, &offer.shop)?;
         let expired = e.ledger().timestamp() >= pass.expires_at;
-        if !(shop.closed || expired || is_quiet(&e, &shop, &offer.terms)) {
+        let last_sign = shop.last_seen.max(pass.owned_since);
+        if !(shop.closed || expired || is_quiet(&e, last_sign, &offer.terms)) {
             return Err(Error::ShopStillOpen);
         }
         give_back(&e, pass_id, pass)
@@ -238,8 +243,8 @@ impl Unused {
         Ok(())
     }
 
-    /// Buy someone's remaining visits while the shop is open. The buyer states the price and the number
-    /// of used visits they saw; if either changed since, nothing happens.
+    /// Buy someone's remaining visits while the shop is open. The buyer states
+    /// the price and the number of used visits they saw; if either changed since, nothing happens.
     pub fn buy_from_member(
         e: Env,
         buyer: Address,
@@ -265,7 +270,7 @@ impl Unused {
         if shop.closed {
             return Err(Error::ShopClosed);
         }
-        if is_quiet(&e, &shop, &offer.terms) {
+        if is_quiet(&e, shop.last_seen, &offer.terms) {
             return Err(Error::ShopQuiet);
         }
         if e.ledger().timestamp() >= pass.expires_at {
@@ -275,6 +280,7 @@ impl Unused {
         store::remove_owner_pass(&e, &seller, pass_id);
         store::add_owner_pass(&e, &buyer, pass_id)?;
         pass.owner = buyer.clone();
+        pass.owned_since = e.ledger().timestamp();
         pass.asking_price = None;
         store::set_pass(&e, pass_id, &pass);
         TokenClient::new(&e, &store::token(&e)).transfer(&buyer, &seller, &price);
@@ -359,8 +365,8 @@ fn check_terms(t: &Terms) -> Result<(), Error> {
     }
 }
 
-fn is_quiet(e: &Env, shop: &Shop, terms: &Terms) -> bool {
-    e.ledger().timestamp() >= shop.last_seen + terms.quiet_secs
+fn is_quiet(e: &Env, last_sign: u64, terms: &Terms) -> bool {
+    e.ledger().timestamp() >= last_sign + terms.quiet_secs
 }
 
 fn give_back(e: &Env, pass_id: u64, mut pass: Pass) -> Result<i128, Error> {
@@ -379,7 +385,8 @@ fn give_back(e: &Env, pass_id: u64, mut pass: Pass) -> Result<i128, Error> {
     Ok(amount)
 }
 
-/// The only way money leaves: update the books first, then transfer.
+/// Every payment after the day of the sale: update the books first, then
+/// transfer. The shop's share on that day is paid in `buy`.
 fn pay_out(e: &Env, to: &Address, amount: i128) {
     if amount > 0 {
         store::change_held(e, -amount);

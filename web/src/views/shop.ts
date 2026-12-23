@@ -1,11 +1,11 @@
 import { renderSVG } from "uqr";
 import { passCard } from "../card";
 import { dollars, parseDollars } from "../chain/money";
-import { heldFor, readOffersOf, readShop, readSold, type OfferView, type PassView } from "../chain/read";
+import { heldFor, readOffersOf, readShop, readSold, readVisits, type OfferView, type PassView, type Visit } from "../chain/read";
 import type { Wallet } from "../chain/wallets";
 import type { Shop, Terms } from "../generated/unused/types";
 import { confirm, during, every, h, notice, uid, type Screen } from "../dom";
-import { appLink, short } from "../links";
+import { appLink, short, txLink } from "../links";
 import { purse, withAccount } from "./account";
 
 const DAY = 86_400n;
@@ -50,25 +50,30 @@ export function shop(): Screen {
   function counter(wallet: Wallet, mine: Shop) {
     const sold = h("div", {}, h("p", { class: "quiet" }, "Reading your members’ passes."));
     const offers = h("div", { class: "offers" });
-    const seen = new Map<string, number>();
+    const visits = h("div", {}, h("p", { class: "quiet" }, "Reading today’s check-ins."));
+    let shown = 20;
+    const older = h("button", { type: "button", hidden: true, onclick: () => { shown += 20; void load(); } }, "Show older passes");
 
     async function load() {
       const latest = await readShop(wallet.address);
       if (!latest) return;
-      const [listed, passes] = await Promise.all([
+      const [listed, passes, recent] = await Promise.all([
         readOffersOf(wallet.address),
-        readSold(wallet.address, latest.passes_sold),
+        readSold(wallet.address, latest.passes_sold, Math.min(shown, 50)),
+        readVisits(wallet.address),
       ]);
       offers.replaceChildren(...listed.reverse().map(onSale));
-      sold.replaceChildren(members(passes, seen));
-      passes.forEach((p) => seen.set(String(p.id), p.used));
+      visits.replaceChildren(desk(recent));
+      sold.replaceChildren(members(passes));
+      older.hidden = shown >= Math.min(latest.passes_sold, 50);
     }
     void load().catch((cause) => sold.replaceChildren(h("p", { class: "notice", "data-kind": "fail" }, cause.message)));
     stopPolling = every(6, load);
 
     return h("div", { class: "stackwide" },
       h("div", { class: "shophead" }, h("h2", {}, mine.name), mine.closed && h("p", {}, "Closed for good")),
-      h("section", {}, h("h3", {}, "At the desk"), sold),
+      h("section", {}, h("h3", {}, "At the desk"), visits),
+      h("section", {}, h("h3", {}, "Passes sold"), sold, older),
       !mine.closed && h("section", {}, h("h3", {}, "On sale"), offers, newPass(wallet, load)),
       !mine.closed && lifeSigns(wallet, render));
   }
@@ -80,22 +85,35 @@ export function shop(): Screen {
   };
 }
 
-function members(passes: PassView[], seen: Map<string, number>): HTMLElement {
+/** Who has just walked in. The number matches the one on the member's screen. */
+function desk(recent: Visit[]): HTMLElement {
+  if (!recent.length) {
+    return h("p", { class: "empty" }, "Nobody has checked in over the last few hours. A check-in shows up here within ten seconds or so.");
+  }
+  const JUST_NOW = 3 * 60_000;
+  return h("div", { class: "scroll" }, h("table", { class: "desk" },
+    h("thead", {}, h("tr", {}, ["Pass", "Visit", "Time", "Record"].map((t) => h("th", { scope: "col" }, t)))),
+    h("tbody", {}, recent.slice(0, 12).map((v) =>
+      h("tr", { class: Date.now() - v.at.getTime() < JUST_NOW ? "fresh" : "" },
+        h("td", {}, h("a", { href: `#/pass/${v.passId}` }, `Pass ${v.passId}`)),
+        h("td", {}, v.visit),
+        h("td", {}, v.at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })),
+        h("td", {}, txLink(v.hash)))))));
+}
+
+function members(passes: PassView[]): HTMLElement {
   if (!passes.length) {
     return h("p", { class: "empty" }, "No passes sold yet. Put one on sale and show members its code.");
   }
   return h("div", { class: "scroll" }, h("table", {},
     h("thead", {}, h("tr", {}, ["Pass", "Member", "Visits", "Held for them", "Now"].map((t) => h("th", { scope: "col" }, t)))),
     h("tbody", {}, passes.map((p) => {
-      const before = seen.get(String(p.id));
-      const fresh = before !== undefined && p.used > before;
-      return h("tr", { class: fresh ? "fresh" : "" },
+      return h("tr", {},
         h("td", {}, h("a", { href: `#/pass/${p.id}` }, `${p.id}`)),
         h("td", {}, short(p.owner)),
         h("td", {}, `${p.used} of ${p.visits}`),
         h("td", {}, dollars(p.unusedMoney)),
-        h("td", {}, fresh ? `Just checked in for visit ${p.used}`
-          : { active: "Active", "used-up": "All used", returned: "Money returned" }[p.status]));
+        h("td", {}, { active: "Active", "used-up": "All used", returned: "Money returned" }[p.status]));
     }))));
 }
 
@@ -121,9 +139,9 @@ function newPass(wallet: Wallet, reload: () => Promise<void>): HTMLElement {
   const title = field("What members call it", { value: "10 classes", maxlength: 40 });
   const visits = field("Visits", { type: "number", min: 1, max: 100, value: 10 });
   const price = field("Dollars per visit", { inputmode: "decimal", value: "10", pattern: "\\d{1,5}(\\.\\d{1,2})?", title: "A price like 12 or 12.50" });
-  const upfront = field("Visits you are paid for on the day of the sale", { type: "number", min: 0, value: 1 });
+  const upfront = field("Visits you are paid for on the day of the sale", { type: "number", min: 0, value: 0 });
   const valid = field("Days to use it", { type: "number", min: 2, max: 366, value: 90 });
-  const quiet = field("Days of silence before anyone can send the money home", { type: "number", min: 1, max: 60, value: 14 });
+  const quiet = field("Days of silence before anyone can return members’ money", { type: "number", min: 1, max: 60, value: 14 });
   const all = [title, visits, price, upfront, valid, quiet];
   const preview = h("div", {});
   const add = h("button", { class: "primary" }, "Put it on sale");
@@ -176,7 +194,7 @@ function lifeSigns(wallet: Wallet, reload: () => Promise<void>): HTMLElement {
       wallet.send(({ unused }) => unused.still_open({ shop: wallet.address })))) say.done("Noted. The clock starts again from now.");
   } }, "We are still open");
   const close = h("button", { type: "button", class: "danger", onclick: async () => {
-    if (!(await confirm("Close for good?", "Members can take back every visit they haven’t used, starting now. You can’t reopen this shop.", "Close the shop", "Stay open"))) return;
+    if (!(await confirm("Close for good?", "Members can take back every visit you haven’t been paid for, starting now. You can’t reopen this shop.", "Close the shop", "Stay open"))) return;
     if (await during(close, say, "Closing the shop.", () =>
       wallet.send(({ unused }) => unused.close_shop({ shop: wallet.address })))) await reload();
   } }, "Close for good");

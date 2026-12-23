@@ -64,3 +64,4 @@ const showBooks = () => readBooks().then(
 );
 void showBooks();
 every(15, showBooks);
+addEventListener("sent", () => void showBooks());

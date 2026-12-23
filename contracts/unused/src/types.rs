@@ -52,6 +52,9 @@ pub struct Pass {
     pub offer_id: u64,
     pub used: u32,
     pub expires_at: u64,
+    /// When the owner got it. A shop's earlier silence never counts against a
+    /// pass somebody has only just paid for.
+    pub owned_since: u64,
     pub state: PassState,
     pub asking_price: Option<i128>,
 }

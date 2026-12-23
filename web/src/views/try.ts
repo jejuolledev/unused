@@ -1,6 +1,6 @@
 import { passCard } from "../card";
 import { dollars } from "../chain/money";
-import { readDollars, readOffersOf, readPass, readPassesOf, type PassView } from "../chain/read";
+import { readDollars, readOffer, readOffersOf, readPass, readPassesOf, type PassView } from "../chain/read";
 import { takeDollars, ThrowawayWallet } from "../chain/wallets";
 import { during, every, h, notice, type Screen } from "../dom";
 import { txLink } from "../links";
@@ -10,6 +10,8 @@ const PER_VISIT = 100_000_000n;
 const QUIET_SECS = 60;
 /** Ledgers close every few seconds, so allow the network's clock to catch up. */
 const CLOCK_MARGIN = 7;
+/** If the studio last spoke this long ago, let it speak before the sale. */
+const SPEAK_AFTER = 30;
 
 interface Cast {
   studio: ThrowawayWallet;
@@ -38,6 +40,7 @@ export function tryBoth(): Screen {
   const intro = h("div", { class: "intro" },
     h("p", { class: "lead" }, "You play the studio and its member. Each button sends a real transaction on Stellar’s test network, and the list below links to every one of them."),
     start);
+  const again = h("button", { type: "button", hidden: true, onclick: () => location.reload() }, "Start again");
   const board = h("div", { class: "board", hidden: true }, memberSide, table, studioSide);
 
   function record(text: string, hash: string, kind = "") {
@@ -81,6 +84,7 @@ export function tryBoth(): Screen {
       cast = { studio, member, stranger, offerId: offer.id };
       intro.hidden = true;
       board.hidden = false;
+      again.hidden = false;
       await refresh();
     });
   }
@@ -106,6 +110,12 @@ export function tryBoth(): Screen {
   }
 
   const buy = () => button("Buy the pass for $100", "Sending $100 to the contract.", async (c) => {
+    // The pass goes silent after a minute, and people read. A real shop would press this itself.
+    const { shop } = await readOffer(c.offerId);
+    if (Date.now() / 1000 > Number(shop.last_seen) + SPEAK_AFTER) {
+      record("The studio said it is still open", await c.studio.send(({ unused }) =>
+        unused.still_open({ shop: c.studio.address })));
+    }
     const hash = await c.member.send(({ unused }) =>
       unused.buy({ member: c.member.address, offer_id: c.offerId }));
     const [bought] = await readPassesOf(c.member.address);
@@ -136,10 +146,10 @@ export function tryBoth(): Screen {
       : "The studio checked in without the member", hash, refused ? "bad" : "");
   });
 
-  const sendHome = (p: PassView) => button("Press it as a passing stranger", "A third account is sending the money home.", async (c) => {
+  const sendHome = (p: PassView) => button("Return the money, as a stranger", "A third account is returning the money.", async (c) => {
     const back = p.unusedMoney;
     const hash = await c.stranger.send(({ unused }) => unused.send_home({ pass_id: p.id }));
-    record(`A stranger pressed the button. ${dollars(back)} went to the member`, hash, "good");
+    record(`A stranger returned the money. ${dollars(back)} went to the member`, hash, "good");
   }, true);
 
   function waitForQuiet() {
@@ -186,12 +196,12 @@ export function tryBoth(): Screen {
         ],
         live && silent && left > 0 && h("p", { class: "clock" },
           h("strong", {}, `${left} seconds`),
-          " until anyone may send the money home. A real pass would wait days. This one waits a minute."),
+          " until anyone may return the money. A real pass would wait days. This one waits a minute."),
         live && silent && left === 0 && [
-          h("p", {}, "The studio has been silent for too long. Anyone can press this now."),
+          h("p", {}, "The studio has been silent for too long. Anyone can press this now, and the money can only go to the member."),
           sendHome(p),
         ],
-        over && h("button", { type: "button", onclick: () => location.reload() }, "Start again"),
+        over && h("p", {}, p.status === "returned" ? "It keeps what it was paid for the classes you took." : "It was paid for every class."),
       ),
       h("p", { class: "quiet", hidden: !(forged && live && !silent) }, "The card did not change. Only the member can check in."),
     );
@@ -210,7 +220,7 @@ export function tryBoth(): Screen {
   return {
     title: "Play both sides",
     el: h("div", { class: "try" },
-      h("h1", {}, "Play both sides"),
+      h("div", { class: "tryhead" }, h("h1", {}, "Play both sides"), again),
       intro, say.el, board,
       h("section", { class: "proof" },
         h("h2", {}, "What the network recorded"),

@@ -116,7 +116,7 @@ fn a_fully_used_pass_pays_the_shop_in_full() {
 }
 
 #[test]
-fn quitting_returns_every_unused_visit() {
+fn quitting_returns_everything_the_shop_has_not_been_paid() {
     let w = world();
     let id = w.sell();
     for n in 1..=7 {
@@ -197,6 +197,41 @@ fn an_expired_pass_goes_back_to_the_member_not_the_shop() {
     let shop_before = w.token.balance(&w.shop);
     assert_eq!(w.app.send_home(&id), 16 * PER_VISIT);
     assert_eq!(w.token.balance(&w.shop), shop_before);
+}
+
+#[test]
+fn nobody_can_end_a_pass_that_was_only_just_sold() {
+    let w = world();
+    let offer = w.app.add_offer(&w.shop, &terms(&w.e));
+    w.later(14 * DAY - 1); // the shop has been silent for almost the whole limit
+    let id = w.app.buy(&w.ann, &offer);
+    w.later(1);
+    assert_eq!(w.app.try_send_home(&id), Err(Ok(Error::ShopStillOpen)));
+    w.later(14 * DAY - 2);
+    assert_eq!(w.app.try_send_home(&id), Err(Ok(Error::ShopStillOpen)));
+    w.later(1);
+    assert_eq!(w.app.send_home(&id), 16 * PER_VISIT);
+}
+
+#[test]
+fn a_member_can_still_check_in_after_the_limit_and_that_restarts_the_clock() {
+    let w = world();
+    let id = w.sell();
+    w.later(20 * DAY);
+    w.app.check_in(&id, &1);
+    assert_eq!(w.app.try_send_home(&id), Err(Ok(Error::ShopStillOpen)));
+}
+
+#[test]
+fn a_closed_shop_cannot_open_again() {
+    let w = world();
+    w.app.close_shop(&w.shop);
+    assert_eq!(
+        w.app
+            .try_open_shop(&w.shop, &String::from_str(&w.e, "back")),
+        Err(Ok(Error::ShopExists))
+    );
+    assert_eq!(w.app.try_close_shop(&w.shop), Err(Ok(Error::ShopClosed)));
 }
 
 // ---- who may do what --------------------------------------------------------
@@ -283,6 +318,52 @@ fn a_member_can_sell_what_is_left() {
 }
 
 #[test]
+fn after_a_resale_the_money_goes_to_the_new_owner_and_the_clock_restarts() {
+    let w = world();
+    let id = w.sell();
+    w.later(13 * DAY);
+    w.app.set_asking_price(&id, &Some(170_0000000));
+    w.app.buy_from_member(&w.bea, &id, &170_0000000, &0);
+    w.later(13 * DAY);
+    assert_eq!(w.app.try_send_home(&id), Err(Ok(Error::ShopStillOpen)));
+    w.later(DAY);
+    let (ann, bea) = (w.token.balance(&w.ann), w.token.balance(&w.bea));
+    assert_eq!(w.app.send_home(&id), 16 * PER_VISIT);
+    assert_eq!(w.token.balance(&w.ann), ann);
+    assert_eq!(w.token.balance(&w.bea), bea + 16 * PER_VISIT);
+}
+
+#[test]
+fn an_expired_pass_or_a_full_wallet_stops_a_resale() {
+    let w = world();
+    let id = w.sell();
+    w.app.set_asking_price(&id, &Some(1));
+    let small = w.app.add_offer(
+        &w.shop,
+        &Terms {
+            visits: 1,
+            paid_at_sale: 0,
+            per_visit: 1,
+            ..terms(&w.e)
+        },
+    );
+    for _ in 0..32 {
+        w.app.buy(&w.bea, &small);
+    }
+    assert_eq!(
+        w.app.try_buy_from_member(&w.bea, &id, &1, &0),
+        Err(Ok(Error::TooManyPasses))
+    );
+    assert_eq!(w.app.passes_of(&w.ann).get(0), Some(id));
+    w.later(180 * DAY);
+    w.app.still_open(&w.shop);
+    assert_eq!(
+        w.app.try_buy_from_member(&w.bea, &id, &1, &0),
+        Err(Ok(Error::PassExpired))
+    );
+}
+
+#[test]
 fn a_resale_stops_if_the_pass_changed_after_the_buyer_looked() {
     let w = world();
     let id = w.sell();
@@ -353,6 +434,9 @@ fn unfair_or_broken_terms_are_refused() {
     assert!(bad(|t| t.quiet_secs = 61 * DAY));
     assert!(bad(|t| t.valid_secs = 367 * DAY));
     assert!(bad(|t| t.valid_secs = t.quiet_secs));
+    let mut most = terms(&w.e);
+    most.paid_at_sale = 6; // exactly 30 percent
+    w.app.add_offer(&w.shop, &most);
     let e = &w.e;
     assert_eq!(
         w.app.try_open_shop(&w.bea, &String::from_str(e, "")),
@@ -407,18 +491,20 @@ proptest! {
     /// the visits used (or paid at the sale).
     #[test]
     fn money_adds_up_after_any_sequence(
-        ops in prop::collection::vec((0u8..9, 0u64..5, 1u32..22, 0u64..20), 1..50)
+        ops in prop::collection::vec((0u8..20, 0u64..5, 1u32..22, 0u64..20), 1..50)
     ) {
         let w = world();
-        let offer = w.app.add_offer(&w.shop, &terms(&w.e));
+        let plain = Terms { paid_at_sale: 0, ..terms(&w.e) };
+        let most = Terms { paid_at_sale: 6, ..terms(&w.e) };
+        let offers = [&terms(&w.e), &plain, &most].map(|t| w.app.add_offer(&w.shop, t));
         let supply = w.token.balance(&w.ann) + w.token.balance(&w.bea);
         for (op, pick, n, days) in ops {
             let who = if pick % 2 == 0 { &w.ann } else { &w.bea };
             let id = pick + 1;
             // Failures are fine here. Only the totals matter.
             match op {
-                0 => { let _ = w.app.try_buy(who, &offer); }
-                1 | 2 => {
+                0 | 9..=11 => { let _ = w.app.try_buy(who, &offers[n as usize % 3]); }
+                1 | 2 | 12..=15 => {
                     if let Ok(Ok(p)) = w.app.try_pass(&id) {
                         let _ = w.app.try_check_in(&id, &(p.used + 1));
                     }
@@ -433,13 +519,17 @@ proptest! {
                         let _ = w.app.try_buy_from_member(who, &id, &price, &p.used);
                     }
                 }
+                8 | 16 => { let _ = w.app.try_still_open(&w.shop); }
+                17 if n == 1 => { let _ = w.app.try_close_shop(&w.shop); }
                 _ => w.later(days * DAY),
             }
             w.solvent();
             let (mut owed, mut earned) = (0, 0);
             for id in w.app.passes_sold(&w.shop, &0, &50) {
                 owed += w.app.unused(&id);
-                earned += PER_VISIT * i128::from(w.app.pass(&id).used.max(4));
+                let pass = w.app.pass(&id);
+                let up_front = w.app.offer(&pass.offer_id).terms.paid_at_sale;
+                earned += PER_VISIT * i128::from(pass.used.max(up_front));
             }
             prop_assert_eq!(owed, w.app.total_held());
             prop_assert_eq!(earned, w.token.balance(&w.shop));

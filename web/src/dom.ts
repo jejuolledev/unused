@@ -54,7 +54,7 @@ export function notice(): Notice {
   };
 }
 
-/** Run something once at a time, with the button locked while it runs. */
+/** Run something once at a time, with the button locked while it runs. Fires "sent" when it worked. */
 export async function during<T>(
   button: HTMLButtonElement,
   say: Notice,
@@ -67,6 +67,7 @@ export async function during<T>(
   try {
     const result = await run();
     say.clear();
+    dispatchEvent(new Event("sent"));
     return result;
   } catch (cause) {
     say.fail(cause);

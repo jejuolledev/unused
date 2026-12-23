@@ -16,7 +16,7 @@ test("a shop and two members, each with a passkey on their own device", async ({
   await shop.getByLabel("Visits you are paid for on the day of the sale").fill("9");
   await shop.getByRole("button", { name: "Put it on sale" }).click();
   await expect(shop.locator(".sale")).toHaveCount(0); // 9 of 10 up front is refused in the form
-  await shop.getByLabel("Visits you are paid for on the day of the sale").fill("1");
+  await shop.getByLabel("Visits you are paid for on the day of the sale").fill("3");
   await shot(shop, "shop-new-pass");
   await shop.getByRole("button", { name: "Put it on sale" }).click();
   const link = await shop.locator(".sale .copy a").getAttribute("href");
@@ -35,11 +35,14 @@ test("a shop and two members, each with a passkey on their own device", async ({
   await expect(ann.getByRole("button", { name: "Check in for visit 2" })).toBeVisible();
   expect(await overflow(ann)).toBe(0);
   await shot(ann, "passes-390");
-  await expect(shop.locator("tbody")).toContainText("1 of 10");
+  await expect(shop.locator(".desk .fresh")).toContainText(/Pass \d+/); // the desk hears about it from the contract's event
   await shot(shop, "shop-desk");
 
   await ann.getByText("Sell the visits you have left", { exact: true }).click();
-  await ann.getByLabel("Price in dollars").fill("60");
+  await ann.getByLabel("Price in dollars").fill("65");
+  await ann.getByRole("button", { name: "Put it up for sale" }).click();
+  await expect(ann.getByText("Ask for more than $70")).toBeVisible(); // stopping pays more
+  await ann.getByLabel("Price in dollars").fill("80");
   await ann.getByRole("button", { name: "Put it up for sale" }).click();
   const resale = await ann.locator(".mine .copy a").getAttribute("href");
 
@@ -47,10 +50,10 @@ test("a shop and two members, each with a passkey on their own device", async ({
   await bea.goto(resale!);
   await bea.getByLabel("Your name").fill("Bea");
   await bea.getByRole("button", { name: "Create an account" }).click();
-  await bea.getByRole("button", { name: "Buy 9 visits for $60" }).click();
+  await bea.getByRole("button", { name: "Buy 9 visits for $80" }).click();
   await expect(bea.getByRole("heading", { name: "My passes" })).toBeVisible();
-  await expect(bea.locator(".mine .money")).toContainText("$90");
-  await expect(bea.locator(".purseline")).toContainText("$440"); // 500 - 60
+  await expect(bea.locator(".mine .money")).toContainText("$70");
+  await expect(bea.locator(".purseline")).toContainText("$420"); // 500 - 80
   await bea.getByRole("button", { name: "Add 500 practice dollars" }).click();
   await expect(bea.getByText("already took its 500 for today")).toBeVisible();
 
@@ -61,12 +64,12 @@ test("a shop and two members, each with a passkey on their own device", async ({
   // Someone with no account at all opens the link and sends the money home.
   const passer = await browser.newPage();
   await passer.goto(resale!);
-  await expect(passer.getByRole("button", { name: "Send $90 home" })).toBeVisible();
+  await expect(passer.getByRole("button", { name: "Return $70 to the member" })).toBeVisible();
   await shot(passer, "pass-rescue");
-  await passer.getByRole("button", { name: "Send $90 home" }).click();
-  await expect(passer.getByText("$90 is back with the member")).toBeVisible();
+  await passer.getByRole("button", { name: "Return $70 to the member" }).click();
+  await expect(passer.getByText("$70 is back with the member")).toBeVisible();
 
   await bea.reload();
-  await expect(bea.locator(".purseline")).toContainText("$530"); // 500 - 60 + 90
+  await expect(bea.locator(".purseline")).toContainText("$490"); // 500 - 80 + 70
   await shot(bea, "bea-end");
 });
