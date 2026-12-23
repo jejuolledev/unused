@@ -1,0 +1,10 @@
+target/
+node_modules/
+dist/
+test_snapshots/
+.env
+.env.*
+.secrets/
+*.log
+.DS_Store
+proptest-regressions/

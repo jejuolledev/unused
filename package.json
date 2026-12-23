@@ -1,0 +1,34 @@
+{
+  "name": "unused",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Prepaid passes where the part you have not used stays yours. Built on Stellar.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "demo": "tsx scripts/demo.ts",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "smart-account-kit": "^0.11.1",
+    "uqr": "^0.1.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
