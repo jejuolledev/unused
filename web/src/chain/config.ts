@@ -16,8 +16,6 @@ export const CONTRACTS = {
 export const PASSKEY = {
   accountWasmHash: "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
   verifier: "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F",
-  /** SDF's public testnet relayer. It pays the network fee, never the pass. */
-  relayerUrl: "https://smart-account-relayer-proxy.sdf-ecosystem.workers.dev",
 } as const;
 
 export const txUrl = (hash: string) => `${NETWORK.explorerUrl}/tx/${hash}`;

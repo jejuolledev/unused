@@ -22,6 +22,8 @@ export interface PassView {
   perVisit: bigint;
   /** What goes back to the member if they stop now. */
   unusedMoney: bigint;
+  /** What did go back, once the pass was ended early. */
+  returnedMoney: bigint;
   askingPrice: bigint | null;
   status: Status;
   expiresAt: number;
@@ -70,6 +72,7 @@ export function heldFor(offer: Offer, used: number): bigint {
 
 export function describePass(id: bigint, pass: Pass, offer: Offer, shop: Shop): PassView {
   const status = STATUS[pass.state];
+  const held = heldFor(offer, pass.used);
   return {
     id,
     owner: pass.owner,
@@ -81,7 +84,8 @@ export function describePass(id: bigint, pass: Pass, offer: Offer, shop: Shop): 
     used: pass.used,
     paidAtSale: offer.terms.paid_at_sale,
     perVisit: offer.terms.per_visit,
-    unusedMoney: status === "active" ? heldFor(offer, pass.used) : 0n,
+    unusedMoney: status === "active" ? held : 0n,
+    returnedMoney: status === "returned" ? held : 0n,
     askingPrice: pass.asking_price ?? null,
     status,
     expiresAt: Number(pass.expires_at),

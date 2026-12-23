@@ -3,7 +3,7 @@ import { basicNodeSigner, type AssembledTransaction } from "@stellar/stellar-sdk
 import { Client as Dollar } from "../generated/practice_dollar/client";
 import { Client as Unused } from "../generated/unused/client";
 import { CONTRACTS, NETWORK } from "./config";
-import { readable } from "./problems";
+import { readable, Refusal } from "./problems";
 
 export interface Clients {
   unused: Unused;
@@ -40,6 +40,35 @@ export function refuseEarly(tx: AssembledTransaction<unknown>): void {
   }
 }
 
+/** A new testnet key with test XLM in it, enough to pay network fees. */
+export async function fundedKey(): Promise<Keypair> {
+  const key = Keypair.random();
+  const url = `${NETWORK.friendbotUrl}/?addr=${key.publicKey()}`;
+  for (let attempt = 1; ; attempt++) {
+    const response = await fetch(url).catch(() => null);
+    if (response?.ok) return key;
+    if (attempt === 4) {
+      throw new Refusal("NoFaucet", "Testnet's faucet did not answer. Wait a minute and try again.");
+    }
+    await new Promise((next) => setTimeout(next, attempt * 1500));
+  }
+}
+
+/**
+ * Take today's 500 practice dollars. The two contracts number their errors
+ * separately, so this one is translated here: error 1 means "already taken".
+ */
+export async function takeDollars(wallet: Wallet): Promise<string> {
+  try {
+    return await wallet.send(({ dollar }) => dollar.take({ to: wallet.address }));
+  } catch (cause) {
+    if (cause instanceof Refusal && cause.code === "ShopExists") {
+      throw new Refusal("TakenToday", "This account already took its 500 for today. Come back tomorrow.");
+    }
+    throw cause;
+  }
+}
+
 /** A testnet key that lives as long as the page, for trying both sides at once. */
 export class ThrowawayWallet implements Wallet {
   readonly address: string;
@@ -57,16 +86,7 @@ export class ThrowawayWallet implements Wallet {
   }
 
   static async create(): Promise<ThrowawayWallet> {
-    const key = Keypair.random();
-    const url = `${NETWORK.friendbotUrl}/?addr=${key.publicKey()}`;
-    for (let attempt = 1; ; attempt++) {
-      const response = await fetch(url).catch(() => null);
-      if (response?.ok) return new ThrowawayWallet(key);
-      if (attempt === 4) {
-        throw new Error("Testnet's faucet did not answer. Wait a minute and try again.");
-      }
-      await new Promise((next) => setTimeout(next, attempt * 1500));
-    }
+    return new ThrowawayWallet(await fundedKey());
   }
 
   send(build: (clients: Clients) => Promise<AssembledTransaction<unknown>>): Promise<string> {
