@@ -72,7 +72,8 @@ function onePass(wallet: Wallet, p: PassView, reload: () => Promise<void>): HTML
       over && h("p", {}, "This pass has run out. The visits are gone but the money is still yours."),
       checkIn, quit,
       // Selling only beats stopping while the shop holds money for visits not taken yet.
-      !p.shopClosed && Date.now() / 1000 <= p.shopQuietAt && !over && (p.used < p.paidAtSale || p.askingPrice !== null) && resale(wallet, p, reload),
+      // One already up for sale can always be taken down, even while nobody can buy it.
+      (p.askingPrice !== null || (!p.shopClosed && !over && Date.now() / 1000 <= p.shopQuietAt && p.used < p.paidAtSale)) && resale(wallet, p, reload),
       say.el));
 }
 

@@ -106,6 +106,7 @@ function story(): Screen {
       intro.hidden = true;
       board.hidden = false;
       again.hidden = false;
+      draw();
       await catchUp();
     });
   }
@@ -136,14 +137,14 @@ function story(): Screen {
   }
 
   const buy = () => button("Buy the pass for $100", "Sending $100 to the contract.", async (c) => {
-    await refresh();
-    if (pass) return; // an earlier press went through
     // The pass goes silent after a minute, and people read. A real shop would press this itself.
     const { shop } = await readOffer(c.offerId);
     if (Date.now() / 1000 > Number(shop.last_seen) + SPEAK_AFTER) {
       record("The studio said it is still open", await c.studio.send(({ unused }) =>
         unused.still_open({ shop: c.studio.address })));
     }
+    await refresh();
+    if (pass) return; // an earlier press went through
     const hash = await c.member.send(({ unused }) =>
       unused.buy({ member: c.member.address, offer_id: c.offerId }));
     record("You paid $100. The contract holds all of it", hash);

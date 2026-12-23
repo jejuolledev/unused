@@ -55,10 +55,10 @@ function wallet(address: string): Wallet {
     address,
     async send(build) {
       try {
-        const tx = await build(reader);
-        refuseEarly(tx);
         const { account, deliver } = await kit();
         return await deliver(async () => {
+          const tx = await build(reader);
+          refuseEarly(tx);
           const sent = await account.signAndSubmit(tx);
           if (!sent.success) throw sent.error;
         });

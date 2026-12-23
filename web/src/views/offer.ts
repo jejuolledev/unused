@@ -1,6 +1,6 @@
 import { passCard } from "../card";
 import { dollars, price as toPay } from "../chain/money";
-import { heldFor, readDollars, readOffer, type OfferView } from "../chain/read";
+import { heldFor, readDollars, readOffer, readPassesOf, type OfferView } from "../chain/read";
 import { Refusal } from "../chain/problems";
 import { takeDollars, type Wallet } from "../chain/wallets";
 import { during, h, notice, type Screen } from "../dom";
@@ -50,6 +50,12 @@ function sale(o: OfferView): HTMLElement {
       if (hash) location.hash = "#/passes";
     } }, `Buy for ${toPay(o.price)}`);
     act.replaceChildren(buy, h("p", { class: "quiet" }, "This is a testnet. If you are short, the app gives you 500 practice dollars first."), say.el);
+    // Someone who lost the connection while paying comes back here, so say what they already hold.
+    readPassesOf(wallet.address).then((mine) => {
+      if (mine.some((p) => p.offerId === o.id && p.status === "active")) {
+        buy.before(h("p", { class: "notice" }, "You already have this pass. ", h("a", { href: "#/passes" }, "See it in My passes"), ". Buying again gets you a second one."));
+      }
+    }, () => undefined);
   }
   const silent = Date.now() / 1000 >= o.quietAt;
   if (!o.offer.on_sale) {

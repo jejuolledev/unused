@@ -59,3 +59,30 @@ test("a failure before anything was sent keeps its own reason", async () => {
   const deliver = watchSends(node(async () => ({ status: "PENDING" })));
   await expect(deliver(async () => { throw new Error("closed the prompt"); })).rejects.toThrow("closed the prompt");
 });
+
+/** Two presses that overlap, the way two buttons on one page can. */
+function overlapping() {
+  const looks: string[] = [];
+  vi.spyOn(server, "getTransaction").mockImplementation((async (hash: string) => {
+    looks.push(hash);
+    await new Promise((next) => setTimeout(next, 5));
+    return { status: "SUCCESS" };
+  }) as never);
+  const rpc = node(async () => ({ status: "PENDING" })) as { sendTransaction(t: never): Promise<unknown> };
+  const deliver = watchSends(rpc as never);
+  const one = (n: number) => ({ hash: () => new Uint8Array([n]) }) as never;
+  return { deliver, send: (n: number) => rpc.sendTransaction(one(n)) };
+}
+
+test("two transactions at once each get their own hash", async () => {
+  const { deliver, send } = overlapping();
+  await expect(Promise.all([deliver(() => send(1)), deliver(() => send(2))])).resolves.toEqual(["01", "02"]);
+});
+
+test("closing the second prompt is not reported as the first one's success", async () => {
+  const { deliver, send } = overlapping();
+  const first = deliver(() => send(1));
+  const second = deliver(async () => { throw new Error("closed the prompt"); });
+  await expect(second).rejects.toThrow("closed the prompt");
+  await expect(first).resolves.toBe("01");
+});

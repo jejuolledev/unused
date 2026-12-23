@@ -28,9 +28,9 @@ export interface PassView {
   askingPrice: bigint | null;
   status: Status;
   expiresAt: number;
-  /** From this moment anyone may return the money. */
   /** When resale stops. The contract looks only at the shop here, not at when the owner got the pass. */
   shopQuietAt: number;
+  /** From this moment anyone may return the money. */
   quietAt: number;
   shopClosed: boolean;
 }

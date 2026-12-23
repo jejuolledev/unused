@@ -49,6 +49,8 @@ for (const cut of ["answer to the send", "first look at the result"] as const) {
     expect(line.cut).toBe("never"); // it did drop
     await expect(page.locator(".mine")).toHaveCount(1);
     await expect(page.locator(".purseline")).toContainText("$400");
+    await page.goBack(); // someone unsure whether it worked goes back to the sale page
+    await expect(page.getByText("You already have this pass")).toBeVisible();
   });
 }
 

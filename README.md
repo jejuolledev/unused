@@ -91,7 +91,7 @@ The money has to sit where neither the studio nor I can touch it, and a class co
 
 ```sh
 cargo test          # 25 contract tests, one of them runs random sequences and checks the books
-npm test            # 23 unit tests
+npm test            # 25 unit tests
 npm run test:e2e    # 7 browser tests against live testnet, passkeys and dropped connections included
 ```
 

@@ -70,8 +70,7 @@ export function watchSends(rpcServer: Pick<rpc.Server, "sendTransaction">) {
     mine.refused = answer.status === "ERROR" || answer.status === "TRY_AGAIN_LATER";
     return answer;
   };
-  /** Run something that sends one transaction. Resolves to its hash once it is in a ledger. */
-  return async (run: () => Promise<unknown>): Promise<string> => {
+  const deliver = async (run: () => Promise<unknown>): Promise<string> => {
     sent = null;
     let cause: unknown;
     try {
@@ -83,6 +82,16 @@ export function watchSends(rpcServer: Pick<rpc.Server, "sendTransaction">) {
     const { hash, refused } = sent as { hash: string; refused: boolean };
     if (refused) throw refusal("NotTaken");
     return settle(hash);
+  };
+  /**
+   * Run something that sends one transaction. Resolves to its hash once it is in a ledger.
+   * One at a time: two at once would take each other's hash and sequence number.
+   */
+  let line: Promise<unknown> = Promise.resolve();
+  return (run: () => Promise<unknown>): Promise<string> => {
+    const mine = line.then(() => deliver(run));
+    line = mine.catch(() => undefined);
+    return mine;
   };
 }
 
