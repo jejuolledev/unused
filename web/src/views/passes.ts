@@ -58,7 +58,7 @@ function onePass(wallet: Wallet, p: PassView, reload: () => Promise<void>): HTML
 
   const quit = h("button", { type: "button", onclick: async () => {
     const back = dollars(p.unusedMoney);
-    if (!(await confirm(`Take back ${back}?`, `This ends the pass. The ${p.visits - p.used} visits left go away and ${back} comes to your account.${p.used < p.paidAtSale ? ` The shop was already paid for ${p.paidAtSale - p.used} of them, and that part doesn’t come back.` : ""}`, `Take back ${back}`, "Keep the pass"))) return;
+    if (!(await confirm(`Take back ${back}?`, `This ends the pass. ${p.visits - p.used === 1 ? "The last visit goes" : `The ${p.visits - p.used} visits left go`} away and ${back} comes to your account.${p.used < p.paidAtSale ? ` The shop was already paid for ${p.visits - p.used === 1 ? "it" : `${p.paidAtSale - p.used} of them`}, and that part doesn’t come back.` : ""}`, `Take back ${back}`, "Keep the pass"))) return;
     if (await during(quit, say, "Taking your money back.", () =>
       wallet.send(({ unused }) => unused.quit({ pass_id: p.id })))) await reload();
   } }, `Take back ${dollars(p.unusedMoney)}`);
@@ -103,7 +103,7 @@ function resale(wallet: Wallet, p: PassView, reload: () => Promise<void>): HTMLE
       if (await during(sell, say, "Putting it up for sale.", () =>
         wallet.send(({ unused }) => unused.set_asking_price({ pass_id: p.id, price: amount })))) await reload();
     } },
-      h("label", { for: id }, `Price in dollars. These visits cost ${dollars(p.perVisit * BigInt(p.visits - p.used))} at the desk, and you would get ${dollars(p.unusedMoney)} by stopping`),
+      h("label", { for: id }, `Price in dollars. ${p.visits - p.used === 1 ? "This visit costs" : "These visits cost"} ${dollars(p.perVisit * BigInt(p.visits - p.used))} at the desk, and you would get ${dollars(p.unusedMoney)} by stopping`),
       price, sell, say.el));
 }
 

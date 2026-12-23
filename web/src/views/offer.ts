@@ -5,14 +5,14 @@ import { Refusal } from "../chain/problems";
 import { takeDollars, type Wallet } from "../chain/wallets";
 import { during, h, notice, type Screen } from "../dom";
 import { short } from "../links";
+import { count } from "../words";
 import { withAccount } from "./account";
 
 /** Rounds down, so nobody is told they have longer than they do. */
 export const days = (seconds: bigint | number) => {
   const total = Number(seconds);
   const [size, unit] = total >= 86_400 ? [86_400, "day"] : total >= 3_600 ? [3_600, "hour"] : [60, "minute"];
-  const n = Math.floor(total / size);
-  return `${n} ${unit}${n === 1 ? "" : "s"}`;
+  return count(Math.floor(total / size), unit);
 };
 
 const DAILY = 500_0000000n;

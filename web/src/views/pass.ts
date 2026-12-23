@@ -1,3 +1,4 @@
+import { count } from "../words";
 import { passCard } from "../card";
 import { dollars, price as toPay } from "../chain/money";
 import { readPass, type PassView } from "../chain/read";
@@ -69,7 +70,7 @@ export function pass(id: bigint): Screen {
             unused.buy_from_member({ buyer: wallet.address, pass_id: p.id, price, used: p.used }));
         });
         if (hash) location.hash = "#/passes";
-      } }, `Buy ${left} visits for ${toPay(price)}`);
+      } }, `Buy ${count(left, "visit")} for ${toPay(price)}`);
       act.replaceChildren(buy, say.el);
     };
     void withAccount(act, "Make an account to hold the pass", ready);
@@ -79,7 +80,7 @@ export function pass(id: bigint): Screen {
         h("div", {}, h("dt", {}, "Price"), h("dd", {}, toPay(price))),
         h("div", {}, h("dt", {}, "You get back if you stop later"), h("dd", {}, dollars(p.unusedMoney))),
         h("div", {}, h("dt", {}, "Use them before"), h("dd", {}, new Date(p.expiresAt * 1000).toLocaleDateString()))),
-      price > p.unusedMoney && h("p", {}, `At the desk these visits cost ${dollars(p.perVisit * BigInt(left))}. The shop was paid for some of them already, so that part can’t come back as money.`),
+      price > p.unusedMoney && h("p", {}, `At the desk ${left === 1 ? "this visit costs" : "these visits cost"} ${dollars(p.perVisit * BigInt(left))}. The shop was already paid for part of that, so that part can’t come back as money.`),
       act);
   }
 

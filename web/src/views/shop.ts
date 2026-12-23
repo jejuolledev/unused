@@ -1,3 +1,4 @@
+import { count } from "../words";
 import { renderSVG } from "uqr";
 import { passCard } from "../card";
 import { dollars, parseDollars, price as toPay } from "../chain/money";
@@ -167,7 +168,7 @@ function onSale(wallet: Wallet, o: OfferView, reload: () => Promise<void>): HTML
   return h("article", { class: "panel sale" }, code,
     h("div", {},
       h("h4", {}, o.offer.terms.title),
-      h("p", {}, `${toPay(o.price)} for ${o.offer.terms.visits} visits`),
+      h("p", {}, `${toPay(o.price)} for ${count(o.offer.terms.visits, "visit")}`),
       h("p", { class: "copy" }, h("a", { href: link }, link)),
       stop, say.el));
 }
@@ -201,7 +202,7 @@ function newPass(wallet: Wallet, shopName: string, added: () => Promise<void>): 
     const perVisit = parseDollars(price.input.value);
     upfront.hint.textContent = `Up to ${most}.${perVisit === null ? "" : ` You get ${dollars(perVisit * BigInt(Math.min(most, Math.max(0, Math.floor(Number(upfront.input.value) || 0)))))} at the sale and ${dollars(perVisit)} for each visit after that.`}`;
     upfront.input.setCustomValidity(Number(upfront.input.value) > most
-      ? `The contract lets a shop take 30% on the day of the sale. For ${n} visits that is ${most}.` : "");
+      ? `The contract lets a shop take 30% on the day of the sale. For ${count(n, "visit")} that is ${most}.` : "");
     quiet.input.setCustomValidity(Number(quiet.input.value) >= Number(valid.input.value)
       ? "This must be shorter than the days to use the pass." : "");
     const each = parseDollars(price.input.value);

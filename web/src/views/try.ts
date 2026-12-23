@@ -5,6 +5,7 @@ import { Refusal } from "../chain/problems";
 import { takeDollars, ThrowawayWallet } from "../chain/wallets";
 import { confirm, during, every, h, notice, type Screen } from "../dom";
 import { txLink } from "../links";
+import { count } from "../words";
 
 const VISITS = 10;
 const PER_VISIT = 100_000_000n;
@@ -207,7 +208,7 @@ function story(): Screen {
         live && silent && h("p", {}, `The door is locked and nobody answers the phone. Where is my ${dollars(p.unusedMoney)}?`),
         over && h("p", { class: "result" },
           p.status === "returned"
-            ? `You paid $100, took ${p.used} ${p.used === 1 ? "class" : "classes"} and got ${dollars(p.returnedMoney)} back.`
+            ? `You paid $100, took ${count(p.used, "class")} and got ${dollars(p.returnedMoney)} back.`
             : "You took every class you paid for."),
       ));
 
@@ -224,7 +225,7 @@ function story(): Screen {
           h("button", { type: "button", class: "danger", onclick: waitForQuiet }, "Lock up and disappear"),
         ],
         live && silent && left > 0 && h("p", { class: "clock" },
-          h("strong", {}, `${left} seconds`),
+          h("strong", {}, count(left, "second")),
           " until anyone may return the money. Nothing was sent. The studio just stopped answering. A real pass would wait days."),
         stranger && [
           h("p", {}, "The studio has been silent for too long. Now you play a third account that has nothing to do with this pass. You can press the button, but the money can only go to the member."),

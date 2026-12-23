@@ -1,6 +1,7 @@
 import { dollars } from "./chain/money";
 import type { Status } from "./chain/read";
 import { h } from "./dom";
+import { count } from "./words";
 
 export interface CardFacts {
   shopName: string;
@@ -38,7 +39,7 @@ export function passCard(facts: CardFacts, justPunched = 0): HTMLElement {
   }
   const money = {
     active: [dollars(facts.unusedMoney), facts.seenByOthers ? "still belongs to the member" : "is still yours"],
-    "used-up": ["All used", `${visits} of ${visits} visits taken`],
+    "used-up": ["All used", `${visits} of ${count(visits, "visit")} taken`],
     returned: [dollars(facts.returnedMoney ?? 0n), "went back to the member"],
   }[status];
 
@@ -51,7 +52,7 @@ export function passCard(facts: CardFacts, justPunched = 0): HTMLElement {
     ),
     visits <= MOST_HOLES && holes,
     h("p", { class: "count" },
-      status === "active" ? `${left} of ${visits} visits left` : `${used} of ${visits} visits taken`,
+      status === "active" ? `${left} of ${count(visits, "visit")} left` : `${used} of ${count(visits, "visit")} taken`,
       status === "active" && used < paidAtSale &&
         `. The first ${paidAtSale === 1 ? "visit was" : `${paidAtSale} visits were`} paid for at the sale`,
     ),
