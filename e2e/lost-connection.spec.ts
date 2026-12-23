@@ -95,8 +95,9 @@ test("the shop still sees why a pass could not be taken off sale", async ({ brow
   await page.getByRole("dialog").getByRole("button", { name: "Stop selling" }).click();
   await page.waitForTimeout(8000); // longer than one refresh of the page
   await expect(page.locator(".sale .notice")).toContainText("Taking it off sale");
-  await expect(page.locator(".sale .notice")).toContainText("hasn’t confirmed this yet", { timeout: 120_000 });
+  // It never reached the network, and once its deadline passes that is certain.
+  await expect(page.locator(".sale .notice")).toContainText("didn’t take this transaction, so nothing changed", { timeout: 120_000 });
   await page.waitForTimeout(8000);
-  await expect(page.locator(".sale .notice")).toContainText("hasn’t confirmed this yet");
-  await expect(stop).toBeDisabled();
+  await expect(page.locator(".sale .notice")).toContainText("didn’t take this transaction, so nothing changed");
+  await expect(stop).toBeEnabled();
 });

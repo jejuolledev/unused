@@ -2,7 +2,7 @@ import { TransactionBuilder } from "@stellar/stellar-sdk";
 import { IndexedDBStorage, SmartAccountKit } from "smart-account-kit";
 import { NETWORK, PASSKEY } from "./config";
 import { readable, Refusal } from "./problems";
-import { clients, deadline, fundedKey, hex, refuseEarly, server, settle, watchSends, type Wallet } from "./wallets";
+import { clients, deadline, fundedKey, hex, onceMore, refuseEarly, server, settle, watchSends, type Wallet } from "./wallets";
 
 /**
  * This browser's fee payer: a testnet key that opens the smart account and pays
@@ -62,13 +62,13 @@ function wallet(address: string): Wallet {
     async send(build) {
       try {
         const { account, deliver } = await kit();
-        return await deliver(async () => {
+        return await onceMore(() => deliver(async () => {
           const tx = await build(reader);
           refuseEarly(tx);
           const sent = await account.signAndSubmit(tx);
           if (!sent.success) throw sent.error;
           return sent.hash;
-        });
+        }));
       } catch (cause) {
         throw readable(cause);
       }
@@ -111,10 +111,17 @@ async function finishOpening(): Promise<void> {
   await storage.update(credentialId, {
     deploymentStatus: "deployed", deploymentTransactionHash: hash, creationTransactionHash: hash, creationLedger: ledger,
   });
-  const now = Date.now();
-  await storage.saveSession({ contractId, credentialId, connectedAt: now, expiresAt: now + SIGNED_IN_MS });
-  await (await kit()).account.connectWallet();
-  localStorage.removeItem(OPENING_KEY);
+  // A node that hasn't caught up can't vouch for the account yet, so ask a few times.
+  for (let left = 10; left > 0; left--) {
+    const now = Date.now();
+    await storage.saveSession({ contractId, credentialId, connectedAt: now, expiresAt: now + SIGNED_IN_MS });
+    if (await (await kit()).account.connectWallet().catch(() => null)) {
+      localStorage.removeItem(OPENING_KEY);
+      return;
+    }
+    await new Promise((next) => setTimeout(next, 1500));
+  }
+  throw new Refusal("NotReady", "Your account is open, but this page can’t reach it yet. Reload the page in a minute.");
 }
 
 /** Drop an account that never opened, and leave the way back in to an earlier one. */

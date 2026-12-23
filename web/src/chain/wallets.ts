@@ -99,6 +99,17 @@ export function watchSends(rpcServer: Pick<rpc.Server, "sendTransaction">) {
   };
 }
 
+/**
+ * Passes and offers are numbered, so two people using the contract in the same
+ * second can collide, and the network throws one of them out. That one is over,
+ * so building it again is safe. A real refusal comes back with its reason.
+ */
+export const onceMore = <T>(run: () => Promise<T>): Promise<T> =>
+  run().catch((cause) => {
+    if (cause instanceof Refusal && cause.code === "Rejected") return run();
+    throw cause;
+  });
+
 /** When the network stops accepting this transaction, in seconds. 0 if it never does. */
 export const deadline = (tx: Transaction | FeeBumpTransaction) =>
   Number(("innerTransaction" in tx ? tx.innerTransaction : tx).timeBounds?.maxTime ?? 0);
@@ -160,10 +171,12 @@ export class ThrowawayWallet implements Wallet {
     // One at a time: each transaction needs the next sequence number.
     const sent = this.#queue.then(async () => {
       try {
-        const tx = await build(this.#clients);
-        refuseEarly(tx);
-        await tx.sign();
-        return await this.#deliver(() => this.#rpc.sendTransaction(tx.signed!));
+        return await onceMore(async () => {
+          const tx = await build(this.#clients);
+          refuseEarly(tx);
+          await tx.sign();
+          return this.#deliver(() => this.#rpc.sendTransaction(tx.signed!));
+        });
       } catch (cause) {
         throw readable(cause);
       }

@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { server, settle, watchSends } from "../web/src/chain/wallets";
+import { server, settle, onceMore, watchSends } from "../web/src/chain/wallets";
+import { Refusal } from "../web/src/chain/problems";
 
 afterEach(() => { vi.restoreAllMocks(); });
 
@@ -98,4 +99,15 @@ test("a success already seen is not asked about again", async () => {
   const deliver = watchSends(node(async () => ({ status: "PENDING" })));
   await expect(deliver(async () => "seen")).resolves.toBe("seen");
   expect(looked).not.toHaveBeenCalled();
+});
+
+test("only a transaction the network threw out is built again, and only once", async () => {
+  const collided = vi.fn().mockRejectedValueOnce(new Refusal("Rejected", "")).mockResolvedValue("ok");
+  await expect(onceMore(collided)).resolves.toBe("ok");
+  const always = vi.fn().mockRejectedValue(new Refusal("Rejected", ""));
+  await expect(onceMore(always)).rejects.toMatchObject({ code: "Rejected" });
+  expect(always).toHaveBeenCalledTimes(2);
+  const unsure = vi.fn().mockRejectedValue(new Refusal("Unsure", ""));
+  await expect(onceMore(unsure)).rejects.toMatchObject({ code: "Unsure" });
+  expect(unsure).toHaveBeenCalledTimes(1);
 });
