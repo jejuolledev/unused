@@ -100,7 +100,7 @@ The browser tests need `npx playwright install chromium` once.
 
 GitHub Actions runs the first two and the build on every push.
 
-You can check that the contract on testnet is this source. `stellar contract build --optimize` should give an `unused.wasm` with SHA-256 `7e121fcbac334404582c9166e04e5b6ee968982c11e5468ffabfc026b84cded6`, the hash the network shows for the contract.
+You can check that the contract on testnet is this source. `stellar contract build --optimize` should give an `unused.wasm` with SHA-256 `e0b03a25205be178a22c7a455069fbc89f2868093654d4410e2568919695f4ad`, the hash the network shows for the contract.
 
 ## Layout
 
@@ -113,4 +113,4 @@ scripts/deploy.sh           builds both contracts and puts them on testnet
 SECURITY.md                 every function that changes state, who can call it, and the known limits
 ```
 
-Built during the submission period. I planned and checked it, and wrote the code with Claude Code. MIT license.
+Built during the submission period. Claude Code was the coding tool. MIT license.
