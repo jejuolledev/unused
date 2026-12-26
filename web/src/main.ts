@@ -59,7 +59,7 @@ foot.append(books, h("p", {},
 const showBooks = () => readBooks().then(
   ({ owed, balance }) => {
     books.textContent = owed
-      ? `Across everyone testing Unused, the contract owes members ${dollars(owed)} and holds ${dollars(balance)}.`
+      ? `Including my own test runs, the contract owes members ${dollars(owed)} and holds ${dollars(balance)}.`
       : "";
   },
   () => { books.textContent = "Stellar testnet is not answering right now."; },

@@ -12,7 +12,7 @@ You pay a studio for ten classes. A Stellar contract holds the money and pays th
 
 ## How to run
 
-You need Node 22.12 or later.
+You need Node 22.12 or later. The contract tests also need Rust, installed with rustup.
 
 ```sh
 npm install && npm run demo
@@ -70,7 +70,7 @@ A refund button doesn't help when the person who has to press it has locked up a
 
 ## Why Stellar
 
-The money has to sit where neither the studio nor I can touch it, and a class costs about $10, so the network fee has to be tiny. In the demo run above, a check-in cost between 0.0008 and 0.012 XLM and a sale cost 0.41 XLM. Smart accounts let a member sign with a fingerprint or face, so they never see a seed phrase.
+The money has to sit where neither the studio nor I can touch it, and a class costs about $10, so the network fee has to be tiny. In the demo run above, a check-in cost between 0.0008 and 0.012 XLM and a sale cost 0.43 XLM. Fees change from run to run. Smart accounts let a member sign with a fingerprint or face, so they never see a seed phrase.
 
 - Soroban contracts written with `soroban-sdk` 30.1
 - Passkey accounts from [Smart Account Kit](https://github.com/stellar/smart-account-kit) 0.11
@@ -83,7 +83,8 @@ The money has to sit where neither the studio nor I can touch it, and a class co
 - "Play both sides" uses three throwaway keys that live in the page and vanish when you reload. "My passes" and "My shop" use real passkeys.
 - Your browser makes a testnet key that pays network fees for the passkey account. It can't move your passes or dollars. A public release would pay fees through a relayer.
 - You can sign in again only from the browser where you made the account. Moving between devices isn't built.
-- A shop that keeps pressing "We are still open" after it has shut will never count as silent. A member can still quit and take the money at any time.
+- A shop can sell a pass, take its first-day share of up to 30% and close the same day. The member gets back only the rest. The app shows that amount in a red box before anyone pays.
+- A shop can fake being open by pressing "We are still open" or by checking in with a pass it bought itself. A member can still quit and take the held money at any time.
 - If a pack is sold at a discount, a member who quits early still pays the discounted price for each visit taken. The contract has no way to charge the full price.
 - Clearing the browser's data can lock you out of your passkey account. This is practice money, but a public release needs a way to recover.
 - No studio has used this yet.
