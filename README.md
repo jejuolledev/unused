@@ -4,7 +4,7 @@
 
 You pay a studio for ten classes. A Stellar contract holds the money and pays the studio for one class each time you check in. If the studio closes or goes silent, anyone can press a button that returns the money still held, and it can only go to you.
 
-- **Live app:** ADD_LIVE_URL (open "Play both sides". It needs no wallet and takes about two minutes)
+- **Live app:** https://jejuolledev.github.io/unused/ (open "Play both sides". It needs no wallet and takes about two minutes)
 - **Contract on testnet:** [`CDWF4OCR73L65SN4UV2E47QSOYMVLOSGJPIRXGP75ONZX4AM2YKY5U3P`](https://stellar.expert/explorer/testnet/contract/CDWF4OCR73L65SN4UV2E47QSOYMVLOSGJPIRXGP75ONZX4AM2YKY5U3P)
 - **Practice dollar:** [`CBC6SAU5ZTHYCIBTNRTPGBEGZXPL4ETYYXU2CFPLSR3LLEGRCLDOLSCG`](https://stellar.expert/explorer/testnet/contract/CBC6SAU5ZTHYCIBTNRTPGBEGZXPL4ETYYXU2CFPLSR3LLEGRCLDOLSCG)
 
